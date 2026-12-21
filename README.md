@@ -2,11 +2,11 @@
 
 # Relevé
 
-**iPhone and iPad · iOS 17+ · SwiftUI · v1.0.0**
+**iPhone and iPad · iOS 17+ · SwiftUI**
 
 Follow three days of ballet conditioning or build your own gym routine. Log each set and see which weight to try next.
 
-[Interactive preview](https://alec-vitalievich.github.io/Relev-/#preview) · [BariStore](https://alec-vitalievich.github.io/Relev-/#install) · [Download IPA](https://github.com/Alec-Vitalievich/Relev-/releases/download/v1.0.0/Releve.ipa) · [Source ZIP](https://github.com/Alec-Vitalievich/Relev-/archive/refs/heads/main.zip)
+[Interactive preview](https://alec-vitalievich.github.io/Relev-/#preview) · [BariStore](https://alec-vitalievich.github.io/Relev-/#install) · [Download IPA](https://github.com/Alec-Vitalievich/Relev-/releases/latest/download/Releve.ipa) · [Source ZIP](https://github.com/Alec-Vitalievich/Relev-/archive/refs/heads/main.zip)
 
 ## Install
 
@@ -72,3 +72,9 @@ swiftc App/Domain.swift App/Catalog.swift Tests/LogicTests.swift -o /tmp/releve-
 
 [Preview](Preview) contains simulator screenshots. Example workout values in the previews are test data. New installs start with no history. [Artwork.md](Artwork.md) records the cover and icon generation prompts. The exercise diagrams are drawn locally with SwiftUI Canvas.
 
+
+## Automatic releases
+
+Push a higher three-part `CFBundleShortVersionString` and a higher integer `CFBundleVersion` in `App/Info.plist` to `main`. For example, after 1.0.0 (1), use 1.0.1 (2). The commit subject becomes the release note.
+
+[Publish to BariStore](https://github.com/Alec-Vitalievich/Relev-/actions/workflows/baristore.yml) runs the logic tests, builds an unsigned device IPA and checks its contents. For a new version it creates the GitHub release, downloads and verifies the published file, then prepends the version to the existing BariStore feed. Subscribers keep the same source URL. An unchanged version only runs checks. You can also run the workflow manually on main.

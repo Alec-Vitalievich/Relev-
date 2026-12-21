@@ -1,0 +1,49 @@
+name: Publish to BariStore
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**/project.pbxproj'
+      - 'App/**'
+      - 'Monitor/**'
+      - 'Shared/**'
+      - 'Assets.xcassets/**'
+      - 'Artwork/**'
+      - '*.xcconfig'
+      - 'BUILD-IPA.command'
+      - '.github/workflows/baristore.yml'
+      - 'release.py'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: baristore-production
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Alec-Vitalievich/Relev-'
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Check release version
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python3 release.py plan
+      - name: Test and build unsigned IPA
+        run: |
+          set -eo pipefail
+          export DEVELOPER_DIR="$(find /Applications -maxdepth 1 -name 'Xcode_[0-9]*.app' | grep -E '/Xcode_[0-9.]+[.]app$' | sort -V | tail -1)/Contents/Developer"
+          xcodebuild -version
+          swiftc App/Domain.swift App/Catalog.swift Tests/LogicTests.swift -o "$RUNNER_TEMP/checks"
+          "$RUNNER_TEMP/checks"
+          python3 release.py build
+      - name: Verify and publish
+        if: steps.plan.outputs.publish == 'yes'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 release.py publish
