@@ -1,0 +1,90 @@
+import Foundation
+
+@main enum LogicTests {
+    static func main() throws {
+        let now = Date.now, monday = Day.monday(now)
+        var data = TrainingData()
+        precondition(Catalog.byID.count == 49 && data.canRestore)
+        precondition(data.routines.map { $0.moves.count } == [13,13,16])
+        precondition(data.routines.map(\.rounds) == [2,1,2])
+        for (day,r) in data.routines.enumerated() {
+            precondition(data.planned(Day.plus(2*day,monday)) == [r])
+            let ex = r.moves.map { data.exercise($0.id) }
+            precondition(ex.allSatisfy { $0.picture != "custom" && $0.cues.count == 3 })
+            var session = data.begin(r)
+            let main = session.entries.filter { !$0.target.finisher }
+            for i in main.indices {
+                for j in session.entries[i].sets.indices {
+                    precondition(session.nextIndex == i)
+                    session.entries[i].sets[j].done = true
+                }
+            }
+            for j in 0..<r.rounds {
+                for i in main.count..<session.entries.count {
+                    precondition(session.nextIndex == i)
+                    session.entries[i].sets[j].done = true
+                }
+            }
+            precondition(session.nextIndex == nil && session.count == session.total)
+        }
+        let m = Move("goblet",3,8,10)
+        let r = Routine(name:"Strength",moves:[m])
+        func lifted(_ daysAgo: Int,_ reps: Int,_ kg: Double = 20,_ effort: Effort = .easy) -> Workout {
+            var w = data.begin(r,on:Day.plus(-daysAgo,now))
+            w.entries[0].effort = effort
+            w.entries[0].sets = Array(repeating:LoggedSet(kg:kg,count:reps,done:true),count:m.sets)
+            return w
+        }
+        precondition(data.plan(m).kg == nil)
+        data.seeds["goblet"] = 10
+        precondition(data.plan(m).kg == 10)
+        let empty = data.begin(r)
+        data.save(empty)
+        precondition(data.log.isEmpty)
+        data.save(lifted(14,8))
+        precondition(data.plan(m).kg == 20 && data.plan(m).count == 9)
+        data.save(lifted(10,10))
+        precondition(data.plan(m).kg == 20)
+        data.save(lifted(7,10))
+        precondition(data.plan(m).kg == 21 && data.plan(m).count == 8)
+        precondition(data.plan(m,before:Day.plus(-7,now)).kg == 20)
+        data.increment = 2.5
+        precondition(data.plan(m).kg == 20)
+        data.increment = 1
+        var partial = lifted(5,10)
+        partial.entries[0].sets[2].done = false
+        partial.entries[0].sets[2].kg = 50
+        data.save(partial)
+        precondition(data.plan(m).kg == 20 && data.plan(m).count == 8)
+        let hard = lifted(3,8,20,.hard)
+        data.save(hard)
+        data.save(hard)
+        precondition(data.log.count == 5 && data.plan(m).kg == 19)
+        precondition(data.history("goblet",before:Day.plus(-11,now)).count == 1)
+        precondition(data.history("goblet",excluding:hard.id).first?.entry.last?.kg == 20)
+        let lb = Mass.lb
+        precondition(abs(lb.parse("22,05")! - 10) < 0.01 && lb.display(10) == "22.05")
+        precondition(lb.parse("-2") == nil && lb.parse("nan") == nil)
+        let body = Move("side",2,20,40)
+        var holds = data.begin(Routine(name:"Core",moves:[body]))
+        holds.entries[0].sets = Array(repeating:LoggedSet(kg:nil,count:20,done:true),count:2)
+        data.save(holds)
+        precondition(data.plan(body).count == 25 && data.plan(body).kg == nil)
+        data.draft = data.begin(r)
+        data.draft!.entries[0].applyLoad(25,at:0)
+        precondition(data.draft?.entries[0].sets.last?.kg == 25)
+        let backup = try JSONEncoder().encode(data)
+        let copy = try JSONDecoder().decode(TrainingData.self,from:backup)
+        precondition(copy == data && copy.canRestore)
+        data.draft?.index = 100
+        precondition(!data.canRestore)
+        data = TrainingData()
+        data.save(lifted(14,9))
+        data.save(lifted(7,9))
+        precondition(data.streak(now) == 2)
+        data.save(lifted(0,9))
+        precondition(data.streak(now) == 3 && data.weekly(now).count == 1)
+        precondition(data.streak(Day.plus(14,now)) == 0)
+        print("Passed routine, circuit, load, history, unit, persistence and streak checks.")
+    }
+}

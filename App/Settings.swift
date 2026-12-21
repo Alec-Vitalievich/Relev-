@@ -1,0 +1,82 @@
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct TrainingBackup: FileDocument {
+    static let readableContentTypes: [UTType] = [.json]
+    var data: TrainingData
+    init(data: TrainingData) { self.data = data }
+    init(configuration:ReadConfiguration) throws {
+        data = try JSONDecoder().decode(TrainingData.self, from:configuration.file.regularFileContents ?? Data())
+    }
+    func fileWrapper(configuration:WriteConfiguration) throws -> FileWrapper {
+        FileWrapper(regularFileWithContents:try JSONEncoder().encode(data))
+    }
+}
+
+
+struct SettingsScreen: View {
+    @Environment(Studio.self) var studio
+    @Environment(\.dismiss) var dismiss
+    @State private var backup = false
+    @State private var restore = false
+    @State private var message: String?
+    @State private var incoming: TrainingData?
+    @State private var help = false
+    var body: some View {
+        @Bindable var studio = studio
+        NavigationStack {
+            Form {
+                Section("Weights") {
+                    Picker("Unit",selection:$studio.data.unit) {
+                        Text("Kilograms").tag(Mass.kg)
+                        Text("Pounds").tag(Mass.lb)
+                    }
+                    step("Dumbbells & other",value:$studio.data.increment)
+                    step("Barbell",value:$studio.data.barIncrement)
+                    Text("Choose the smallest available increase. With two dumbbells, enter the weight of one. For a barbell, include the bar. Switching units converts existing values.").font(.footnote).foregroundStyle(Color.muted)
+                }
+                Section("Workout") {
+                    Toggle("Start rest timer automatically",isOn:$studio.data.autoRest)
+                    Button("How streaks and weight targets work") { help = true }
+                }
+                Section("Your data") {
+                    Text("Your routines, sets and notes stay on this device. To move them to another device, export a backup and import it there.").font(.subheadline)
+                    Button("Export backup",systemImage:"square.and.arrow.up") { backup = true }
+                    Button("Import backup",systemImage:"square.and.arrow.down") { restore = true }
+                }
+            }.scrollContentBackground(.hidden).background(Color.paper)
+            .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Done") { dismiss() } }
+            .sheet(isPresented:$help) { AboutProgress() }
+            .fileExporter(isPresented:$backup,document:TrainingBackup(data:studio.data),contentType:.json,defaultFilename:"Releve backup") { r in
+                if case .failure(let error) = r { message = error.localizedDescription }
+            }
+            .fileImporter(isPresented:$restore,allowedContentTypes:[.json]) { r in
+                do {
+                    let url = try r.get()
+                    let scoped = url.startAccessingSecurityScopedResource()
+                    defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+                    var imported = try JSONDecoder().decode(TrainingData.self,from:Data(contentsOf:url))
+                    guard imported.canRestore else { throw CocoaError(.fileReadCorruptFile) }
+                    imported.log.sort { $0.date > $1.date }
+                    incoming = imported
+                } catch { message = "Couldn’t open a valid Relevé backup. \(error.localizedDescription)" }
+            }
+            .alert("Replace local data?",isPresented:Binding(get:{incoming != nil},set:{if !$0 { incoming = nil }}),presenting:incoming) { data in
+                Button("Replace",role:.destructive) { studio.data = data }
+                Button("Cancel",role:.cancel) {}
+            } message: { data in Text("The backup contains \(data.log.count) workouts and \(data.routines.count) routines. It will replace your local log, settings and unfinished session.") }
+            .alert("Backup",isPresented:Binding(get:{message != nil},set:{ if !$0 { message = nil } })) { Button("OK") {} } message: { Text(message ?? "") }
+        }.sheetTheme()
+    }
+
+    func step(_ title:String,value:Binding<Double>) -> some View {
+        let unit = studio.data.unit
+        return Picker(title,selection:value) {
+            Text(unit.label(value.wrappedValue)).tag(value.wrappedValue)
+            ForEach([0.25,0.5,1,1.25,2,2.5,5,10].filter { abs($0/unit.factor-value.wrappedValue) > 0.001 },id:\.self) { n in
+                Text("\(n.tidy) \(unit.rawValue)").tag(n/unit.factor)
+            }
+        }
+    }
+}

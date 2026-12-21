@@ -1,0 +1,256 @@
+import SwiftUI
+
+struct RoutinesView: View {
+    @Environment(Studio.self) var studio
+    @State private var edit: Routine?
+    @State private var removing: Routine?
+    @State private var restore = false
+    var body: some View {
+        ScrollView {
+            VStack(alignment:.leading, spacing:20) {
+                Heading("My routines") {
+                    Button { edit = Routine() } label: { Image(systemName:"plus").iconButton() }
+                        .accessibilityLabel("New routine")
+                }
+                LazyVGrid(columns:[GridItem(.adaptive(minimum:320),spacing:18)],spacing:18) {
+                    ForEach(studio.data.routines) { r in
+                        VStack(alignment:.leading,spacing:0) {
+                            Button { edit = r } label: {
+                                VStack(alignment:.leading,spacing:9) {
+                                    Text(r.label).smallLabel()
+                                    Text(r.name).font(.display(24)).multilineTextAlignment(.leading)
+                                        .lineLimit(2).minimumScaleFactor(0.7).frame(maxWidth:202,alignment:.leading)
+                                    Text("\(r.moves.count) exercises · ~\(r.minutes(in:studio.data)) min").font(.subheadline)
+                                }.frame(maxWidth:.infinity,minHeight:119,alignment:.leading).padding(17)
+                                .background {
+                                    GeometryReader { geo in
+                                        Image(r.cover).resizable().scaledToFill().frame(width:geo.size.width,height:geo.size.height,alignment:.topTrailing).clipped()
+                                            .overlay(LinearGradient(colors:[Color.petal,Color.petal.opacity(0.9),.clear],startPoint:.leading,endPoint:UnitPoint(x:0.78,y:0.5)))
+                                    }
+                                }
+                            }.accessibilityIdentifier("routine-\(r.name)")
+                            HStack(spacing:12) {
+                                Text(r.schedule).font(.footnote.weight(.medium)).foregroundStyle(Color.muted).lineLimit(2)
+                                Spacer(minLength:0)
+                                Menu {
+                                    Button("Edit routine",systemImage:"pencil") { edit = r }
+                                    Button("Duplicate",systemImage:"doc.on.doc") {
+                                        edit = Routine(name:r.name + " copy",cover:r.cover,moves:r.moves)
+                                    }
+                                    Button("Delete",systemImage:"trash",role:.destructive) { removing = r }
+                                } label: {
+                                    Image(systemName:"ellipsis").iconButton(38)
+                                }.accessibilityLabel("Routine options")
+                                if studio.data.draft == nil {
+                                    Button { studio.start(r) } label: { Label("Start",systemImage:"play.fill").capsuleButton() }
+                                } else {
+                                    Button { edit = r } label: { Text("Edit").capsuleButton(solid:false) }
+                                }
+                            }.padding(12)
+                        }.background(.white).clipShape(RoundedRectangle(cornerRadius:22)).panel(0,radius:22)
+                    }
+                }
+                Button { edit = Routine() } label: {
+                    Label("Create routine",systemImage:"plus").frame(maxWidth:.infinity).capsuleButton(solid:false)
+                }
+                if !Catalog.routines.allSatisfy({ defaultR in studio.data.routines.contains { $0.day == defaultR.day } }) {
+                    Button("Restore missing ballet routines") { restore = true }.foregroundStyle(Color.berry).font(.subheadline.bold())
+                }
+            }.contentWidth(1110).padding(.bottom,35)
+        }
+        .sheet(item:$edit) { RoutineEditor(routine:$0) }
+        .alert("Delete routine?",isPresented:Binding(get:{removing != nil},set:{ if !$0 { removing = nil } }),presenting:removing) { r in
+            Button("Delete",role:.destructive) { studio.data.routines.removeAll { $0.id == r.id } }
+            Button("Cancel",role:.cancel) {}
+        } message: { r in Text("Remove \(r.name) from your schedule? Your workout history will stay.") }
+        .alert("Restore missing days?",isPresented:$restore) {
+            Button("Restore") {
+                for r in Catalog.routines where !studio.data.routines.contains(where:{ $0.day == r.day }) { studio.put(r) }
+            }
+            Button("Cancel",role:.cancel) {}
+        }
+    }
+}
+
+struct RoutineChooser: View {
+    @Environment(Studio.self) var studio
+    @Environment(\.dismiss) var dismiss
+    var title: String
+    var pick: (Routine) -> Void
+    var body: some View {
+        NavigationStack {
+            List(studio.data.routines) { r in
+                Button { dismiss(); pick(r) } label: {
+                    HStack(spacing:14) {
+                        Image(r.cover).resizable().scaledToFill().frame(width:62,height:66,alignment:.trailing).clipped().clipShape(RoundedRectangle(cornerRadius:12))
+                        VStack(alignment:.leading,spacing:6) {
+                            Text(r.name).font(.headline)
+                            Text("\(r.schedule) · \(r.moves.count) exercises").font(.footnote).foregroundStyle(Color.muted)
+                        }
+                        Spacer()
+                        Image(systemName:"chevron.right").foregroundStyle(Color.berry)
+                    }.contentShape(Rectangle())
+                }.buttonStyle(.plain)
+            }
+            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .scrollContentBackground(.hidden).background(Color.paper)
+            .toolbar { Button("Cancel") { dismiss() } }
+        }.sheetTheme().presentationDetents([.medium,.large])
+    }
+}
+
+struct RoutineEditor: View {
+    @Environment(Studio.self) var studio
+    @Environment(\.dismiss) var dismiss
+    @State var routine: Routine
+    @State private var selected: Move?
+    @State private var adding = false
+    @State private var reset = false
+    private var name: String { routine.name.trimmingCharacters(in:.whitespacesAndNewlines) }
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    TextField("Routine name",text:$routine.name)
+                    HStack(spacing:9) {
+                        ForEach(Catalog.covers,id:\.self) { cover in
+                            Button { routine.cover = cover } label: {
+                                Image(cover).resizable().aspectRatio(1.5,contentMode:.fit).clipShape(RoundedRectangle(cornerRadius:10))
+                                    .overlay(RoundedRectangle(cornerRadius:10).strokeBorder(routine.cover == cover ? Color.berry : .clear,lineWidth:2.4))
+                            }.buttonStyle(.plain).accessibilityLabel(cover + " cover")
+                        }
+                    }
+                }
+                Section("Repeat every week") {
+                    HStack(spacing:4) {
+                        ForEach(0..<7,id:\.self) { i in
+                            let chosen = routine.days.contains(i)
+                            Button {
+                                if chosen { routine.days.remove(i) } else { routine.days.insert(i) }
+                            } label: {
+                                Text(Day.labels[i]).font(.system(size:12,weight:.semibold)).minimumScaleFactor(0.72)
+                                    .frame(maxWidth:.infinity,minHeight:40).foregroundStyle(chosen ? .white : Color.ink)
+                                    .background(chosen ? Color.berry : Color.blush,in:RoundedRectangle(cornerRadius:12))
+                            }.buttonStyle(.plain).accessibilityAddTraits(chosen ? .isSelected : [])
+                        }
+                    }
+                }
+                Section {
+                    ForEach(routine.moves) { m in
+                        Button { selected = m } label: {
+                            HStack(spacing:9) {
+                                let ex = studio.data.exercise(m.id)
+                                PreviewTile(exercise:ex,size:46)
+                                VStack(alignment:.leading,spacing:3) {
+                                    Text(ex.name).font(.subheadline.bold()).foregroundStyle(Color.ink)
+                                    Text(m.target(ex)).font(.caption).foregroundStyle(Color.muted)
+                                    if m.finisher { Text("Finisher").font(.caption2.bold()).foregroundStyle(Color.berry) }
+                                }
+                                Spacer(minLength:0)
+                                Image(systemName:"slider.horizontal.3").foregroundStyle(Color.berry)
+                            }.contentShape(Rectangle())
+                        }.buttonStyle(.plain)
+                    }
+                    .onDelete { routine.moves.remove(atOffsets:$0) }
+                    .onMove { from,to in
+                        routine.moves.move(fromOffsets:from,toOffset:to)
+                        routine.moves = routine.ordered
+                    }
+                    Button("Add exercise",systemImage:"plus.circle.fill") {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),to:nil,from:nil,for:nil)
+                        adding = true
+                    }.foregroundStyle(Color.berry)
+                } header: {
+                    HStack { Text("Exercises"); Spacer(); EditButton().textCase(nil) }
+                } footer: { Text("Tap an exercise for targets and swaps. Finishers run in rounds after the main sets.") }
+                if routine.day != nil {
+                    Button("Restore original exercises") { reset = true }.foregroundStyle(Color.berry)
+                }
+            }.scrollContentBackground(.hidden).background(Color.paper).scrollDismissesKeyboard(.immediately)
+            .navigationTitle("Routine builder").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement:.confirmationAction) {
+                    Button("Save") {
+                        routine.name = name
+                        studio.put(routine)
+                        dismiss()
+                    }.disabled(name.isEmpty || routine.moves.isEmpty)
+                }
+            }
+            .sheet(isPresented:$adding) {
+                NavigationStack {
+                    LibraryView(exclude:Set(routine.moves.map(\.id))) { ex in
+                        routine.moves.append(ex.example)
+                        routine.moves = routine.ordered
+                        adding = false
+                    }.toolbar { Button("Done") { adding = false } }
+                }.sheetTheme()
+            }
+            .sheet(item:$selected) { m in
+                MoveEditor(move:m,used:Set(routine.moves.map(\.id))) { result in
+                    if let i = routine.moves.firstIndex(where: { $0.id == m.id }) {
+                        if let result { routine.moves[i] = result } else { routine.moves.remove(at:i) }
+                        routine.moves = routine.ordered
+                    }
+                }
+            }
+            .alert("Replace the exercise list?",isPresented:$reset) {
+                Button("Restore") {
+                    if let original = Catalog.routines.first(where: { $0.day == routine.day }) { routine.moves = original.moves }
+                }
+                Button("Cancel",role:.cancel) {}
+            }
+        }.sheetTheme()
+    }
+}
+
+struct MoveEditor: View {
+    @Environment(Studio.self) var studio
+    @Environment(\.dismiss) var dismiss
+    @State var move: Move
+    let used: Set<String>
+    var save: (Move?) -> Void
+    @State private var swaps = false
+    @State private var guide = false
+    private var ex: Exercise { studio.data.exercise(move.id) }
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Button { guide = true } label: { MoveRow(move:move,showLast:false) }.buttonStyle(.plain)
+                    Stepper("Sets   \(move.sets)",value:$move.sets,in:1...15)
+                    Stepper("Minimum   \(move.low) \(ex.unit)",value:$move.low,in:1...ex.measure.limit)
+                        .onChange(of:move.low) { _,n in move.high = max(n,move.high) }
+                    Stepper("Maximum   \(move.high) \(ex.unit)",value:$move.high,in:move.low...ex.measure.limit)
+                    Stepper("Rest   \(move.rest) sec",value:$move.rest,in:0...300,step:15)
+                    Toggle("Finisher",isOn:$move.finisher)
+                }
+                Section("Swap exercise") {
+                    ForEach((Catalog.alternatives[move.id] ?? []).filter { !used.contains($0) },id:\.self) { id in
+                        Button(studio.data.exercise(id).name) { move.id = id }
+                    }
+                    Button("Choose from library") { swaps = true }
+                }
+                Button("Remove exercise",role:.destructive) { save(nil); dismiss() }
+            }
+            .scrollContentBackground(.hidden).background(Color.paper)
+            .navigationTitle("Exercise targets").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement:.confirmationAction) { Button("Apply") { save(move); dismiss() } }
+            }
+            .sheet(isPresented:$swaps) {
+                NavigationStack {
+                    LibraryView(exclude:used) { new in
+                        let original = move
+                        move = new.example
+                        move.finisher = original.finisher
+                        swaps = false
+                    }.toolbar { Button("Cancel") { swaps = false } }
+                }.sheetTheme()
+            }
+            .sheet(isPresented:$guide) { Guide(move:move) }
+        }.sheetTheme()
+    }
+}

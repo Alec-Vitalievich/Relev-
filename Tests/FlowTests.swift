@@ -1,0 +1,115 @@
+import XCTest
+
+@MainActor final class FlowTests: XCTestCase {
+    let app = XCUIApplication()
+
+    override func setUpWithError() throws {
+        continueAfterFailure = false
+    }
+    func launch(_ fresh: Bool = true) {
+        app.launchArguments = fresh ? ["-UITest", "-Fresh"] : ["-UITest"]
+        app.launch()
+        XCTAssertTrue(app.buttons["startWorkout"].waitForExistence(timeout:12))
+    }
+
+    func tap(_ element: XCUIElement, file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(element.waitForExistence(timeout:6), "Missing \(element)", file:file, line:line)
+        element.tap()
+    }
+    func shot(_ title:String) {
+        Thread.sleep(forTimeInterval:0.55)
+        let a = XCTAttachment(screenshot:XCUIScreen.main.screenshot())
+        a.name = title
+        a.lifetime = .keepAlways
+        add(a)
+    }
+    func testLogAndResume() {
+        launch()
+        tap(app.buttons["Switch routine"])
+        tap(app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Strength & Stability,")).firstMatch)
+        tap(app.buttons["startWorkout"])
+        tap(app.buttons["set-0"])
+        tap(app.buttons["nextExercise"])
+        let weight = app.textFields["weight-0"]
+        tap(weight)
+        weight.typeText("12.5")
+        if app.buttons["Done"].isHittable { app.buttons["Done"].tap() }
+        XCTAssertEqual(app.textFields["weight-1"].value as? String,"12.5")
+        tap(app.buttons["set-0"])
+        shot("Logging")
+        tap(app.buttons["Save for later"])
+        app.terminate()
+        launch(false)
+        tap(app.buttons["startWorkout"])
+        XCTAssertTrue(app.staticTexts["Goblet squat"].waitForExistence(timeout:5))
+        XCTAssertEqual(app.textFields["weight-0"].value as? String,"12.5")
+        tap(app.buttons["finishWorkout"])
+        tap(app.buttons["Save workout"])
+        XCTAssertTrue(app.buttons["savedWorkout"].waitForExistence(timeout:6))
+        shot("Calendar")
+        tap(app.buttons["savedWorkout"])
+        XCTAssertTrue(app.staticTexts["12.5 kg × 8 reps"].waitForExistence(timeout:5))
+        tap(app.buttons["Done"])
+        tap(app.buttons["Progress"])
+        XCTAssertTrue(app.staticTexts["Weekly weight plan"].waitForExistence(timeout:5))
+        shot("Progress")
+        tap(app.buttons["Today"])
+        // The home screen automatically selects the next uncompleted training day.
+        tap(app.buttons["Switch routine"])
+        tap(app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Strength & Stability,")).firstMatch)
+        XCTAssertTrue(app.staticTexts["12.5 kg"].waitForExistence(timeout:5))
+        tap(app.buttons["startWorkout"])
+        tap(app.buttons["workoutList"])
+        tap(app.buttons["jump-goblet"])
+        XCTAssertTrue(app.textFields["weight-0"].waitForExistence(timeout:5))
+        XCTAssertEqual(app.textFields["weight-0"].value as? String,"12.5")
+        shot("NextWorkout")
+    }
+
+    func testLibraryAndBuilder() {
+        launch()
+        tap(app.buttons["Library"])
+        shot("Library")
+        tap(app.buttons["library-goblet"])
+        XCTAssertTrue(app.staticTexts["Goblet squat"].waitForExistence(timeout:5))
+        shot("Technique")
+        tap(app.buttons["Done"])
+        tap(app.buttons["Routines"])
+        shot("Routines")
+        tap(app.buttons["New routine"])
+        let name = app.textFields["Routine name"]
+        tap(name)
+        name.typeText("Mat work")
+        tap(app.buttons["Tue"])
+        tap(app.buttons["Add exercise"])
+        tap(app.buttons["library-goblet"])
+        shot("Builder")
+        tap(app.buttons["Save"])
+        let made = app.buttons["routine-Mat work"]
+        XCTAssertTrue(made.waitForExistence(timeout:6))
+        app.terminate()
+        launch(false)
+        tap(app.buttons["Routines"])
+        XCTAssertTrue(made.waitForExistence(timeout:6))
+    }
+
+    func testTablet() throws {
+        try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
+        XCUIDevice.shared.orientation = .portrait
+        launch()
+        shot("Portrait")
+        XCUIDevice.shared.orientation = .landscapeLeft
+        shot("Landscape")
+        tap(app.buttons["Switch routine"])
+        tap(app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Strength & Stability,")).firstMatch)
+        tap(app.buttons["startWorkout"])
+        XCTAssertTrue(app.buttons["workoutList"].waitForExistence(timeout:5))
+        shot("TabletWorkout")
+        tap(app.buttons["workoutList"])
+        tap(app.buttons["jump-goblet"])
+        tap(app.buttons["Exercise guide"])
+        shot("TabletGuide")
+        tap(app.buttons["Done"])
+        XCUIDevice.shared.orientation = .portrait
+    }
+}

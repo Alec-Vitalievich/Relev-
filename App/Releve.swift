@@ -1,0 +1,156 @@
+import SwiftUI
+
+enum SectionTab: String, CaseIterable {
+    case today = "Today", routines = "Routines", library = "Library", calendar = "Calendar", progress = "Progress"
+    var symbol: String {
+        switch self {
+        case .today: "house"
+        case .routines: "dumbbell"
+        case .library: "book.closed"
+        case .calendar: "calendar"
+        case .progress: "chart.xyaxis.line"
+        }
+    }
+}
+
+@MainActor @Observable final class Studio {
+    var tab = SectionTab.today
+    var today = Date.now
+    var selectedDate = Date.now
+    var run: Workout?
+    var errorText: String?
+    var data = TrainingData() { didSet { persist() } }
+    let file: URL
+    private var writable = true
+
+    init() {
+        var filename = "Releve.json"
+        #if DEBUG
+        if CommandLine.arguments.contains("-UITest") {
+            filename = "UITest.json"
+        }
+        #endif
+        let folder = URL.applicationSupportDirectory
+        file = folder.appending(path: filename)
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            #if DEBUG
+            if CommandLine.arguments.contains("-UITest") && CommandLine.arguments.contains("-Fresh") { return }
+            #endif
+            if FileManager.default.fileExists(atPath: file.path) {
+                data = try JSONDecoder().decode(TrainingData.self, from: Data(contentsOf: file))
+            }
+        } catch {
+            writable = false
+            errorText = "Couldn’t read the saved log. Saving is disabled to protect your file. \(error.localizedDescription)"
+        }
+    }
+
+    private func persist() {
+        guard writable else { return }
+        do {
+            try JSONEncoder().encode(data).write(to: file, options: [.atomic, .completeFileProtectionUnlessOpen])
+        } catch {
+            errorText = "Couldn’t save to this device. \(error.localizedDescription)"
+        }
+    }
+    func openCalendar(_ date: Date) {
+        selectedDate = date
+        tab = .calendar
+    }
+    func start(_ r: Routine, on day: Date = .now) {
+        guard !r.moves.isEmpty else { return }
+        if let draft = data.draft {
+            run = draft
+            return
+        }
+        let date = Day.same(day, .now) ? Date.now : min(day, .now)
+        let session = data.begin(r, on: date)
+        data.draft = session
+        run = session
+    }
+    func put(_ r: Routine) {
+        if let i = data.routines.firstIndex(where: { $0.id == r.id }) { data.routines[i] = r }
+        else { data.routines.append(r) }
+    }
+}
+
+@main struct ReleveApp: App {
+    @State private var studio = Studio()
+    var body: some Scene {
+        WindowGroup {
+            Root()
+                .environment(studio)
+                .tint(Color.berry)
+                .preferredColorScheme(.light)
+        }
+    }
+}
+
+struct Root: View {
+    @Environment(Studio.self) var studio
+    @Environment(\.scenePhase) var phase
+    @State private var settings = false
+    var body: some View {
+        @Bindable var studio = studio
+        VStack(spacing: 0) {
+            Group {
+                switch studio.tab {
+                case .today: TodayView(settings: $settings)
+                case .routines: RoutinesView()
+                case .library: LibraryView()
+                case .calendar: CalendarScreen()
+                case .progress: ProgressScreen()
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            if let draft = studio.data.draft, studio.tab != .today {
+                Button { studio.run = draft } label: {
+                    HStack {
+                        Image(systemName: "play.fill")
+                        Text("Resume \(draft.routine.name)").lineLimit(1)
+                        Spacer()
+                        Text("\(draft.count)/\(draft.total) sets")
+                    }.font(.subheadline.bold()).padding(.horizontal,22).frame(height:46)
+                }.foregroundStyle(.white).background(Color.berry)
+            }
+            HStack(spacing: 0) {
+                ForEach(SectionTab.allCases, id: \.self) { item in
+                    let selected = studio.tab == item
+                    Button {
+                        if item == .calendar { studio.selectedDate = studio.today }
+                        studio.tab = item
+                    } label: {
+                        VStack(spacing: 4) {
+                            Image(systemName: item.symbol)
+                                .symbolVariant(selected ? .fill : .none)
+                                .font(.system(size: 20, weight: .medium))
+                                .frame(height: 25)
+                            Text(item.rawValue).font(.system(size: 11, weight: selected ? .bold : .medium))
+                        }
+                        .foregroundStyle(selected ? Color.berry : Color.muted)
+                        .frame(maxWidth: 140, minHeight: 57).contentShape(Rectangle())
+                    }
+                    .accessibilityLabel(item.rawValue)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+            }
+            .padding(.horizontal, 7).padding(.vertical, 5)
+            .frame(maxWidth: .infinity)
+            .background(.white.shadow(.drop(color: Color.ink.opacity(0.05), radius: 11, y: -3)))
+            .overlay(alignment: .top) { Divider().opacity(0.5) }
+        }
+        .buttonStyle(.plain)
+        .background(Color.paper.ignoresSafeArea())
+        .foregroundStyle(Color.ink)
+        .sheet(isPresented: $settings) { SettingsScreen() }
+        .fullScreenCover(item: $studio.run) { w in
+            WorkoutView(session: w, editing: studio.data.log.contains(where: { $0.id == w.id }))
+        }
+        .alert("Storage", isPresented: Binding(get: { studio.errorText != nil }, set: { if !$0 { studio.errorText = nil } })) {
+            Button("OK") { studio.errorText = nil }
+        } message: { Text(studio.errorText ?? "") }
+        .onChange(of: phase) { _, new in if new == .active { studio.today = .now } }
+        .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in studio.today = .now }
+    }
+}

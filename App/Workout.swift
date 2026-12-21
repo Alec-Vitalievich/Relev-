@@ -1,0 +1,356 @@
+import SwiftUI
+
+struct WorkoutView: View {
+    @Environment(Studio.self) var studio
+    @Environment(\.dismiss) var dismiss
+    @State var session: Workout
+    let editing: Bool
+    @State private var guide = false
+    @State private var list = false
+    @State private var review = false
+    @State private var discard = false
+    @State private var holdEnd: Date?
+    @State private var closed = false
+    @State private var swaps = false
+    @FocusState private var input: String?
+    var current: Entry { session.entries[session.index] }
+    var ex: Exercise { studio.data.exercise(current.id) }
+    private var nextSet: Int? { current.sets.firstIndex(where: { !$0.done }) }
+    private var next: Int? {
+        let entries = session.entries
+        if !current.target.finisher {
+            if let later = entries.indices.first(where: { $0 > session.index && !entries[$0].finished }) {
+                return later
+            }
+        }
+        return entries.indices.filter { entries[$0].target.finisher && !entries[$0].finished }
+            .min { entries[$0].completed.count < entries[$1].completed.count } ?? session.nextIndex
+    }
+    private var moveOn: Bool {
+        if current.finished { return true }
+        guard let next, current.target.finisher else { return false }
+        return current.completed.count > session.entries[next].completed.count
+    }
+    private var canLog: Bool {
+        guard let n = nextSet else { return true }
+        let set = current.sets[n]
+        return set.count > 0 && (!ex.gear.weighted || set.kg != nil)
+    }
+    private var actionTitle: String {
+        if session.nextIndex == nil { return "Review workout" }
+        if moveOn || editing { return "Next exercise" }
+        if !canLog {
+            return ex.gear.weighted && nextSet.map { current.sets[$0].kg == nil } == true ? "Enter a weight" : "Enter \(ex.measure.rawValue)"
+        }
+        return current.target.finisher ? "Log round \((nextSet ?? 0)+1)" : "Log set \((nextSet ?? 0)+1)"
+    }
+
+    func mark(_ i: Int) {
+        hideKeyboard()
+        let wasDone = current.sets[i].done
+        session.entries[session.index].sets[i].done.toggle()
+        holdEnd = nil
+        if !wasDone && studio.data.autoRest && !editing && current.target.rest > 0 && session.nextIndex != nil {
+            session.restEnd = .now.addingTimeInterval(TimeInterval(current.target.rest))
+        } else { session.restEnd = nil }
+    }
+
+    var body: some View {
+        NavigationStack {
+            VStack(spacing:0) {
+                HStack {
+                    Button { list = true } label: {
+                        Label("\(session.index+1) of \(session.entries.count)",systemImage:"list.bullet")
+                            .font(.subheadline.bold()).foregroundStyle(Color.berry)
+                    }.accessibilityIdentifier("workoutList")
+                    Spacer()
+                    Text("\(session.count) / \(session.total) sets").font(.subheadline.bold()).foregroundStyle(Color.muted)
+                }.padding(.top,6)
+                ProgressView(value:Double(session.count),total:Double(max(session.total,1))).padding(.vertical,10)
+                ScrollViewReader { scroll in
+                    ScrollView {
+                        VStack(alignment:.leading,spacing:14) {
+                            HStack(alignment:.center) {
+                                VStack(alignment:.leading,spacing:4) {
+                                    Text(ex.name).font(.display(26))
+                                    Text(current.target.target(ex)).font(.subheadline).foregroundStyle(Color.muted)
+                                }
+                                Spacer(minLength:0)
+                                Button { guide = true } label: {
+                                    Image(systemName:"info.circle").iconButton()
+                                }.accessibilityLabel("Exercise guide")
+                            }.id("start")
+                            if !editing && ex.picture != "custom" {
+                                Button { guide = true } label: { PosePair(exercise:ex,height:127) }
+                                    .buttonStyle(.plain).accessibilityLabel("View technique")
+                            }
+                            if !editing { targetInfo }
+                            setTable
+                            if ex.measure != .reps && !editing { timer }
+                            if current.completed.count > 0 {
+                                VStack(alignment:.leading,spacing:7) {
+                                    Text("How did these sets feel?").font(.subheadline.bold())
+                                    Picker("Effort",selection:$session.entries[session.index].effort) {
+                                        ForEach(Effort.allCases,id:\.self) { Text($0.rawValue).tag($0) }
+                                    }.pickerStyle(.segmented)
+                                    Text(ex.measure == .reps ? "Pick Easy if you could do at least two more good reps. Choose Hard if form slipped." : "Choose Easy for a comfortable pace or hold. Choose Hard if form slipped.").font(.caption).foregroundStyle(Color.muted)
+                                }
+                            }
+                            if !editing && current.completed.isEmpty {
+                                Button("Swap exercise",systemImage:"arrow.triangle.2.circlepath") { swaps = true }
+                                    .font(.subheadline.bold()).padding(.vertical,6)
+                            }
+                            TextField("Workout notes",text:$session.note,axis:.vertical).focused($input,equals:"Workout notes").panel(13,radius:15)
+                            if !editing {
+                                Button("Discard workout",role:.destructive) { discard = true }.font(.subheadline).padding(.vertical,10)
+                            }
+                        }.padding(.vertical,8)
+                    }
+                    .scrollIndicators(.hidden).scrollDismissesKeyboard(.immediately)
+                    .onChange(of:current.id) { _,_ in
+                        holdEnd = nil
+                        scroll.scrollTo("start",anchor:.top)
+                    }
+                }
+                if let end = session.restEnd, !editing {
+                    Countdown(end:end,title:"Rest") { session.restEnd = nil }
+                }
+                if input != nil {
+                    HStack {
+                        Text(input ?? "").font(.subheadline.bold()).foregroundStyle(Color.muted)
+                        Spacer()
+                        Button("Done") { hideKeyboard() }
+                            .font(.headline).foregroundStyle(Color.berry).frame(minWidth:64,minHeight:46)
+                    }.padding(.vertical,8)
+                } else {
+                    navigation
+                }
+            }
+            .contentWidth(710).background(Color.paper.ignoresSafeArea())
+            .navigationTitle(editing ? "Edit workout" : session.routine.name)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement:.topBarLeading) {
+                    Button {
+                        if !editing { studio.data.draft = session }
+                        dismiss()
+                    } label: { Image(systemName:editing ? "xmark" : "chevron.down") }
+                    .accessibilityLabel(editing ? "Cancel" : "Save for later")
+                }
+                ToolbarItem(placement:.topBarTrailing) {
+                    Button(editing ? "Save" : "Finish") { review = true }.disabled(session.count == 0)
+                        .accessibilityIdentifier("finishWorkout")
+                }
+            }
+        }
+        .sheetTheme()
+        .onChange(of:session) { _, value in
+            if !editing && !closed { studio.data.draft = value }
+        }
+        .sheet(isPresented:$guide) { Guide(move:current.target) }
+        .sheet(isPresented:$list) { overview }
+        .sheet(isPresented:$swaps) { swapMenu }
+        .alert("Discard workout?",isPresented:$discard) {
+            Button("Discard",role:.destructive) { closed = true; studio.data.draft = nil; dismiss() }
+            Button("Cancel",role:.cancel) {}
+        } message: { Text("This removes this unfinished session and its checked sets.") }
+        .confirmationDialog("Save \(session.count) of \(session.total) sets?",isPresented:$review,titleVisibility:.visible) {
+            Button("Save workout") {
+                closed = true
+                studio.data.save(session)
+                studio.openCalendar(session.date)
+                dismiss()
+            }
+            Button("Keep training",role:.cancel) {}
+        } message: {
+            Text("Only checked sets will count toward your log and weight plan.")
+        }
+    }
+
+    private var navigation: some View {
+        HStack(spacing:11) {
+            Button { go(session.index-1) } label: { Image(systemName:"chevron.left").iconButton(46) }
+                .disabled(session.index == 0).opacity(session.index == 0 ? 0.4 : 1)
+                .accessibilityLabel("Previous exercise")
+            let enabled = canLog || moveOn || editing
+            Button {
+                if session.nextIndex == nil { review = true }
+                else if editing { go((session.index+1) % session.entries.count) }
+                else if moveOn, let next { go(next) }
+                else if let nextSet { mark(nextSet) }
+            } label: {
+                Text(actionTitle).frame(maxWidth:.infinity).capsuleButton(solid:enabled)
+            }.disabled(!enabled).accessibilityIdentifier("nextExercise")
+            Button { go(session.index+1) } label: { Image(systemName:"chevron.right").iconButton(46) }
+                .disabled(session.index+1 == session.entries.count)
+                .opacity(session.index+1 == session.entries.count ? 0.4 : 1)
+                .accessibilityLabel("Forward")
+        }.padding(.vertical,8)
+    }
+
+    private func go(_ index:Int) {
+        guard session.entries.indices.contains(index) else { return }
+        hideKeyboard()
+        session.index = index
+    }
+    func hideKeyboard() {
+        input = nil
+        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder),to:nil,from:nil,for:nil)
+    }
+    var targetInfo: some View {
+        let data = studio.data
+        let plan = data.plan(current.target,before:session.date,excluding:session.id)
+        let last = data.history(ex.id,before:session.date,excluding:session.id).first?.entry.last
+        return VStack(alignment:.leading,spacing:6) {
+            HStack {
+                Text(plan.stage).smallLabel()
+                Spacer()
+                if let last {
+                    Text("Last  " + (last.kg.map { data.unit.label($0) + " × " } ?? "") + "\(last.count) \(ex.measure.rawValue)")
+                        .font(.caption.bold()).foregroundStyle(Color.muted)
+                }
+            }
+            Text(plan.line(ex,data.unit)).font(.headline)
+            Text(plan.reason).font(.footnote).foregroundStyle(Color.muted)
+        }
+    }
+
+    var setTable: some View {
+        VStack(alignment:.leading,spacing:10) {
+            if ex.gear.weighted { Text("Weight · \(ex.gear.hint)").font(.footnote.weight(.medium)).foregroundStyle(Color.muted) }
+            HStack {
+                Text(current.target.finisher ? "Round" : "Set").frame(width:48)
+                if ex.gear.weighted { Text(studio.data.unit.rawValue.uppercased()).frame(maxWidth:.infinity) }
+                Text(ex.unit.capitalized).frame(maxWidth:.infinity)
+                Text("Done").frame(width:45)
+            }.font(.caption.bold()).foregroundStyle(Color.muted)
+            ForEach(current.sets.indices,id:\.self) { i in
+                let set = current.sets[i]
+                let valid = set.count > 0 && (!ex.gear.weighted || set.kg != nil)
+                HStack {
+                    Text("\(i+1)").font(.headline).frame(width:48)
+                    if ex.gear.weighted {
+                        NumberEntry(initial:set.kg.map(studio.data.unit.display) ?? "",decimal:true,label:"Weight, set \(i+1)",input:$input) { text in
+                            let weight = studio.data.unit.parse(text)
+                            session.entries[session.index].applyLoad(weight,at:i)
+                            if weight == nil { session.entries[session.index].sets[i].done = false }
+                        }.accessibilityIdentifier("weight-\(i)")
+                    }
+                    NumberEntry(initial:set.count > 0 ? "\(set.count)" : "",decimal:false,label:"\(ex.measure.rawValue.capitalized), set \(i+1)",input:$input) { text in
+                        let value = Int(text) ?? 0
+                        let n = (1...9999).contains(value) ? value : 0
+                        session.entries[session.index].sets[i].count = n
+                        if n == 0 { session.entries[session.index].sets[i].done = false }
+                    }.accessibilityIdentifier("count-\(i)")
+                    Button {
+                        mark(i)
+                    } label: {
+                        Image(systemName:set.done ? "checkmark.circle.fill" : "circle")
+                            .font(.system(size:30,weight:.medium)).frame(width:45,height:44)
+                            .foregroundStyle(set.done ? Color.berry : Color.rose.opacity(valid ? 0.62 : 0.22))
+                    }
+                    .disabled(!valid)
+                    .accessibilityLabel(set.done ? "Undo set \(i+1)" : "Complete set \(i+1)")
+                    .accessibilityIdentifier("set-\(i)")
+                }
+            }
+        }.id(current.id).panel(12,radius:18)
+    }
+
+    var timer: some View {
+        let n = current.sets.first(where:{ !$0.done })?.count ?? current.target.low
+        return Group {
+            if let holdEnd {
+                Countdown(end:holdEnd,title:ex.side ? "This side" : "Exercise") { self.holdEnd = nil }
+            } else {
+                Button {
+                    session.restEnd = nil
+                    holdEnd = .now.addingTimeInterval(Double(n) * (ex.measure == .min ? 60 : 1))
+                } label: {
+                    Label("Time \(n) \(ex.unit)",systemImage:"timer").frame(maxWidth:.infinity).capsuleButton(solid:false)
+                }.disabled(n == 0)
+            }
+        }
+    }
+
+    var overview: some View {
+        NavigationStack {
+            List {
+                ForEach(session.entries.indices,id:\.self) { i in
+                    let e = session.entries[i]
+                    Button {
+                        go(i)
+                        list = false
+                    } label: {
+                        HStack {
+                            let exercise = studio.data.exercise(e.id)
+                            PreviewTile(exercise:exercise,size:42)
+                            Text(exercise.name).font(.subheadline.bold()).foregroundStyle(Color.ink)
+                            Spacer()
+                            Text("\(e.completed.count)/\(e.target.sets)").font(.subheadline)
+                            if e.finished { Image(systemName:"checkmark.circle.fill") }
+                        }
+                    }.accessibilityIdentifier("jump-\(e.id)")
+                }
+            }.scrollContentBackground(.hidden).background(Color.paper)
+                .navigationTitle("Exercises").navigationBarTitleDisplayMode(.inline)
+                .toolbar { Button("Close") { list = false } }
+        }.sheetTheme()
+    }
+
+    var swapMenu: some View {
+        NavigationStack {
+            LibraryView(exclude:Set(session.entries.map(\.id))) { replacement in
+                var move = replacement.measure == ex.measure ? current.target : replacement.example
+                move.id = replacement.id
+                move.finisher = current.target.finisher
+                let plan = studio.data.plan(move,before:session.date)
+                let newSet = LoggedSet(kg:plan.kg,count:plan.count)
+                session.routine.moves[session.index] = move
+                session.entries[session.index] = Entry(target:move,sets:Array(repeating:newSet,count:move.sets))
+                swaps = false
+            }.toolbar { Button("Cancel") { swaps = false } }
+        }.sheetTheme()
+    }
+}
+
+struct NumberEntry: View {
+    var initial: String
+    var decimal: Bool
+    var label: String
+    let input: FocusState<String?>.Binding
+    var change: (String) -> Void
+    @State private var value = ""
+    private var editing: Bool { input.wrappedValue == label }
+    var body: some View {
+        TextField("–",text:$value)
+            .keyboardType(decimal ? .decimalPad : .numberPad)
+            .font(.system(.body,design:.rounded,weight:.semibold))
+            .multilineTextAlignment(.center)
+            .focused(input,equals:label)
+            .frame(maxWidth:.infinity,minHeight:44)
+            .background(Color.blush,in:RoundedRectangle(cornerRadius:12))
+            .accessibilityLabel(label)
+            .onAppear { value = initial }
+            .onChange(of:initial) { _,new in if !editing { value = new } }
+            .onChange(of:value) { _,new in if editing { change(new) } }
+            .onChange(of:editing) { _,focus in if !focus { value = initial } }
+    }
+}
+
+struct Countdown: View {
+    let end: Date
+    let title: String
+    var stop: () -> Void
+    var body: some View {
+        TimelineView(.periodic(from:.now,by:1)) { context in
+            let n = max(0,Int(ceil(end.timeIntervalSince(context.date))))
+            HStack {
+                Image(systemName:"timer")
+                Text(n == 0 ? "\(title) complete" : "\(title)  \(n/60):" + String(format:"%02d",n%60)).monospacedDigit()
+                Spacer()
+                Button(n == 0 ? "Dismiss" : title == "Rest" ? "Skip" : "Stop") { stop() }.font(.subheadline.bold())
+            }.font(.headline).foregroundStyle(Color.berry).panel(13,radius:15,fill:.blush)
+        }
+    }
+}

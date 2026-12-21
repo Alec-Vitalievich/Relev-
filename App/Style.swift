@@ -1,0 +1,141 @@
+import SwiftUI
+
+extension Color {
+    static let berry = Color(hex: 0xC52E61)
+    static let rose = Color(hex: 0xE24577)
+    static let ink = Color(hex: 0x412130)
+    static let muted = Color(hex: 0x826671)
+    static let paper = Color(hex: 0xFFF8F9)
+    static let petal = Color(hex: 0xFCE4EB)
+    static let blush = Color(hex: 0xFFF0F4)
+    static let edge = Color(hex: 0xF4DFE6)
+}
+
+extension Font {
+    static func display(_ size: CGFloat) -> Font {
+        .system(size: size, weight: .semibold, design: .serif)
+    }
+    static let tag = Font.system(size: 11, weight: .bold, design: .rounded)
+}
+
+extension View {
+    func panel(_ padding: CGFloat = 16, radius: CGFloat = 21, fill: Color = .white) -> some View {
+        self.padding(padding)
+            .background(fill, in: RoundedRectangle(cornerRadius: radius))
+            .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(Color.edge.opacity(0.85), lineWidth: 0.8))
+            .shadow(color: .ink.opacity(0.028), radius: 6, y: 3)
+    }
+    func iconButton(_ size: CGFloat = 40) -> some View {
+        self.font(.system(size: 17, weight: .medium))
+            .foregroundStyle(Color.ink).frame(width: size, height: size)
+            .background(.white, in: Circle()).overlay(Circle().strokeBorder(Color.edge))
+    }
+    func capsuleButton(solid: Bool = true) -> some View {
+        self.font(.system(size: 15, weight: .bold, design: .rounded))
+            .foregroundStyle(solid ? .white : Color.berry)
+            .padding(.horizontal, 18).frame(minHeight: 46)
+            .background(solid ? Color.berry : Color.petal, in: Capsule())
+    }
+    func contentWidth(_ max: CGFloat = 730) -> some View {
+        self.frame(maxWidth: max).padding(.horizontal, 20).frame(maxWidth: .infinity)
+    }
+    func smallLabel() -> some View {
+        self.font(.tag).tracking(1.15).textCase(.uppercase).foregroundStyle(Color.berry)
+    }
+    func sheetTheme() -> some View {
+        self.tint(Color.berry)
+            .foregroundStyle(Color.ink)
+            .presentationBackground(Color.paper)
+    }
+}
+
+struct Heading<Accessory: View>: View {
+    var title: String
+    var accessory: Accessory
+    init(_ title: String, @ViewBuilder accessory: () -> Accessory = { EmptyView() }) {
+        self.title = title
+        self.accessory = accessory()
+    }
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(title).font(.display(32)).minimumScaleFactor(0.75)
+            Spacer(minLength: 0)
+            accessory
+        }.padding(.top,10).frame(minHeight: 62)
+    }
+}
+
+struct PreviewTile: View {
+    var exercise: Exercise
+    var size: CGFloat = 62
+    var body: some View {
+        Figure(picture: exercise.picture)
+            .padding(3)
+            .frame(width: size+8,height:size)
+            .background(Color.blush, in: RoundedRectangle(cornerRadius: 15))
+    }
+}
+
+struct MoveRow: View {
+    @Environment(Studio.self) var studio
+    let move: Move
+    var showLast = true
+    var body: some View {
+        let ex = studio.data.exercise(move.id)
+        HStack(spacing: 13) {
+            PreviewTile(exercise: ex)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(ex.name).font(.system(.body, design: .rounded, weight: .semibold))
+                    .foregroundStyle(Color.ink).multilineTextAlignment(.leading)
+                Text(move.target(ex)).font(.subheadline).foregroundStyle(Color.muted)
+            }
+            Spacer(minLength: 0)
+            if showLast, let w = studio.data.history(move.id).first?.entry.last?.kg, w > 0 {
+                VStack(alignment: .trailing,spacing: 2) {
+                    Text("Last").font(.caption2).foregroundStyle(Color.muted)
+                    Text(studio.data.unit.label(w)).font(.subheadline.bold()).foregroundStyle(Color.berry)
+                }
+            }
+            Image(systemName: "chevron.right").font(.system(size: 12,weight: .semibold)).foregroundStyle(Color.muted.opacity(0.65))
+        }.contentShape(Rectangle())
+    }
+}
+
+struct SearchBox: View {
+    @Binding var text: String
+    var body: some View {
+        HStack {
+            Image(systemName: "magnifyingglass").foregroundStyle(Color.muted)
+            TextField("Search exercises", text: $text).autocorrectionDisabled()
+            if !text.isEmpty {
+                Button { text = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(Color.muted) }
+                    .accessibilityLabel("Clear search")
+            }
+        }.padding(.horizontal,15).frame(minHeight:48).panel(0, radius:16)
+    }
+}
+
+struct Bow: View {
+    var body: some View {
+        Canvas { c, size in
+            c.scaleBy(x: size.width/48, y: size.height/42)
+            for i in [-1,1] {
+                var ctx = c
+                ctx.translateBy(x: 24, y: 16)
+                ctx.scaleBy(x: CGFloat(i), y: 1)
+                var ribbon = Path()
+                ribbon.move(to: .zero)
+                ribbon.addCurve(to: .init(x:21,y:-6), control1: .init(x:13,y:-15), control2: .init(x:22,y:-16))
+                ribbon.addCurve(to: .zero, control1: .init(x:21,y:5), control2: .init(x:13,y:3))
+                ribbon.addCurve(to:.init(x:16,y:22),control1:.init(x:10,y:2),control2:.init(x:3,y:19))
+                ctx.stroke(ribbon,with:.color(Color.rose),style:.init(lineWidth:2.8,lineCap:.round))
+                var extra = Path()
+                extra.move(to:.zero)
+                extra.addQuadCurve(to:.init(x:19,y:-1),control:.init(x:10,y:-6))
+                ctx.stroke(extra,with:.color(Color.rose),lineWidth:1.3)
+            }
+            c.fill(Path(roundedRect:CGRect(x:20,y:12,width:8,height:9),cornerRadius:3), with:.color(Color.rose))
+        }.frame(width: 37,height: 33).rotationEffect(.degrees(-9)).accessibilityHidden(true)
+    }
+}
+
