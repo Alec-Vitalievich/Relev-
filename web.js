@@ -10,7 +10,7 @@ $('copy').onclick=async()=>{
 $('bari').href='ashell://'+encodeURIComponent('baristore open source '+source);
 async function check(){
   try {
-    const response=await fetch('./source.json',{cache:'no-store'});
+    const response=await fetch(source,{cache:'no-store'});
     if(!response.ok) throw Error();
     const feed=await response.json();
     if(!feed.apps.length) return;
