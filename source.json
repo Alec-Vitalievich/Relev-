@@ -14,6 +14,16 @@
       "localizedDescription": "Follow three days of ballet conditioning or build your own gym routine. Log each set and see which weight to try next. Your first weight is yours to choose. You can change the suggested targets at any time.",
       "versions": [
         {
+          "version": "1.1.0",
+          "buildVersion": "2",
+          "size": 10566255,
+          "sha256": "8c266895d010bf1433487978215b14ff772108535c9e7b4015398a7d83a69f51",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Alec-Vitalievich/Relev-/releases/download/v1.1.0/Releve.ipa",
+          "date": "2026-12-21T10:32:19Z",
+          "localizedDescription": "Build supersets, customize rest between exercises and rounds, and keep the screen awake while training"
+        },
+        {
           "version": "1.0.0",
           "buildVersion": "1",
           "size": 10481170,
