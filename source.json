@@ -1,0 +1,30 @@
+{
+  "name": "Relevé",
+  "identifier": "studio.releve.Training.source",
+  "sourceURL": "https://raw.githubusercontent.com/Alec-Vitalievich/Relev-/gh-pages/source.json",
+  "website": "https://alec-vitalievich.github.io/Relev-/",
+  "iconURL": "https://raw.githubusercontent.com/Alec-Vitalievich/Relev-/gh-pages/icon.png",
+  "apps": [
+    {
+      "name": "Relevé",
+      "developerName": "Alec-Vitalievich",
+      "bundleIdentifier": "studio.releve.Training",
+      "iconURL": "https://raw.githubusercontent.com/Alec-Vitalievich/Relev-/gh-pages/icon.png",
+      "subtitle": "Ballet & strength journal",
+      "localizedDescription": "Follow three days of ballet conditioning or build your own gym routine. Log each set and see which weight to try next. Your first weight is yours to choose. You can change the suggested targets at any time.",
+      "versions": [
+        {
+          "version": "1.0.0",
+          "buildVersion": "1",
+          "size": 10481170,
+          "sha256": "b724524454ee269c7fb335de59c011264802229ac63ead383e42dcd4ed859806",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Alec-Vitalievich/Relev-/releases/download/v1.0.0/Releve.ipa",
+          "date": "2026-12-21T05:26:59Z",
+          "localizedDescription": "Follow three days of ballet conditioning or build your own gym routine. Log each set and see which weight to try next. Your first weight is yours to choose. You can change the suggested targets at any time."
+        }
+      ]
+    }
+  ],
+  "news": []
+}
