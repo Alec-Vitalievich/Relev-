@@ -17,6 +17,7 @@ struct TrainingBackup: FileDocument {
 struct SettingsScreen: View {
     @Environment(Studio.self) var studio
     @Environment(\.dismiss) var dismiss
+    @AppStorage("keepAwake") private var keepAwake = true
     @State private var backup = false
     @State private var restore = false
     @State private var message: String?
@@ -36,6 +37,8 @@ struct SettingsScreen: View {
                     Text("Choose the smallest available increase. With two dumbbells, enter the weight of one. For a barbell, include the bar. Switching units converts existing values.").font(.footnote).foregroundStyle(Color.muted)
                 }
                 Section("Workout") {
+                    Toggle("Keep screen awake", isOn:$keepAwake)
+                    Text("Prevents Auto-Lock while Relevé is active. Turn off to save battery.").font(.footnote).foregroundStyle(Color.muted)
                     Toggle("Start rest timer automatically",isOn:$studio.data.autoRest)
                     Button("How streaks and weight targets work") { help = true }
                 }

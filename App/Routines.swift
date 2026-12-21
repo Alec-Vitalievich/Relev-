@@ -144,14 +144,17 @@ struct RoutineEditor: View {
                                 VStack(alignment:.leading,spacing:3) {
                                     Text(ex.name).font(.subheadline.bold()).foregroundStyle(Color.ink)
                                     Text(m.target(ex)).font(.caption).foregroundStyle(Color.muted)
+                                    if let group = m.superset {
+                                        Text(routine.groupName(group)).font(.caption.bold()).foregroundStyle(Color.berry)
+                                    }
                                     if m.finisher { Text("Finisher").font(.caption2.bold()).foregroundStyle(Color.berry) }
                                 }
                                 Spacer(minLength:0)
                                 Image(systemName:"slider.horizontal.3").foregroundStyle(Color.berry)
                             }.contentShape(Rectangle())
-                        }.buttonStyle(.plain)
+                        }.buttonStyle(.plain).accessibilityIdentifier("target-" + m.id)
                     }
-                    .onDelete { routine.moves.remove(atOffsets:$0) }
+                    .onDelete { routine.moves.remove(atOffsets:$0); routine.moves = routine.ordered }
                     .onMove { from,to in
                         routine.moves.move(fromOffsets:from,toOffset:to)
                         routine.moves = routine.ordered
@@ -162,7 +165,7 @@ struct RoutineEditor: View {
                     }.foregroundStyle(Color.berry)
                 } header: {
                     HStack { Text("Exercises"); Spacer(); EditButton().textCase(nil) }
-                } footer: { Text("Tap an exercise for targets and swaps. Finishers run in rounds after the main sets.") }
+                } footer: { Text("Tap an exercise to create a superset, set breaks or swap it. Finishers run in rounds after the main sets.") }
                 if routine.day != nil {
                     Button("Restore original exercises") { reset = true }.foregroundStyle(Color.berry)
                 }
@@ -188,9 +191,13 @@ struct RoutineEditor: View {
                 }.sheetTheme()
             }
             .sheet(item:$selected) { m in
-                MoveEditor(move:m,used:Set(routine.moves.map(\.id))) { result in
+                MoveEditor(move:m,options:routine.moves,originalID:m.id) { result, partner in
                     if let i = routine.moves.firstIndex(where: { $0.id == m.id }) {
-                        if let result { routine.moves[i] = result } else { routine.moves.remove(at:i) }
+                        if let result {
+                            routine.moves[i] = result
+                            routine.setBreaks(for:result)
+                            if let partner { routine.link(result.id,with:partner) }
+                        } else { routine.moves.remove(at:i) }
                         routine.moves = routine.ordered
                     }
                 }
@@ -209,8 +216,12 @@ struct MoveEditor: View {
     @Environment(Studio.self) var studio
     @Environment(\.dismiss) var dismiss
     @State var move: Move
-    let used: Set<String>
-    var save: (Move?) -> Void
+    let options: [Move]
+    let originalID: String
+    private var grouped: Bool { move.superset != nil || partner != nil }
+    private var used: Set<String> { Set(options.map(\.id)) }
+    @State private var partner: String?
+    var save: (Move?,String?) -> Void
     @State private var swaps = false
     @State private var guide = false
     private var ex: Exercise { studio.data.exercise(move.id) }
@@ -223,22 +234,40 @@ struct MoveEditor: View {
                     Stepper("Minimum   \(move.low) \(ex.unit)",value:$move.low,in:1...ex.measure.limit)
                         .onChange(of:move.low) { _,n in move.high = max(n,move.high) }
                     Stepper("Maximum   \(move.high) \(ex.unit)",value:$move.high,in:move.low...ex.measure.limit)
-                    Stepper("Rest   \(move.rest) sec",value:$move.rest,in:0...300,step:15)
-                    Toggle("Finisher",isOn:$move.finisher)
+                    Toggle("Finisher",isOn:$move.finisher).disabled(grouped)
                 }
+                if !move.finisher {
+                    Section {
+                        if let group = move.superset {
+                            ForEach(options.filter { $0.superset == group }) { member in
+                                Label(studio.data.exercise(member.id).name,systemImage:"link")
+                            }
+                            Button("Leave superset") { move.superset = nil; move.transition = nil; partner = nil }
+                        }
+                        Picker(move.superset == nil ? "Superset with" : "Add to superset",selection:$partner) {
+                            Text("None").tag(String?.none)
+                            ForEach(options.filter { !$0.finisher && $0.superset == nil && $0.id != originalID && $0.id != move.id }) { item in
+                                Text(studio.data.exercise(item.id).name).tag(Optional(item.id))
+                            }
+                        }.accessibilityIdentifier("supersetPicker")
+                    } header: { Text("Superset") } footer: {
+                        Text("Alternate one set of each exercise per round. Add two or more regular exercises to your routine to pair them.")
+                    }
+                }
+                BreakFields(seconds:$move.rest,transition:$move.transition,grouped:grouped)
                 Section("Swap exercise") {
                     ForEach((Catalog.alternatives[move.id] ?? []).filter { !used.contains($0) },id:\.self) { id in
                         Button(studio.data.exercise(id).name) { move.id = id }
                     }
                     Button("Choose from library") { swaps = true }
                 }
-                Button("Remove exercise",role:.destructive) { save(nil); dismiss() }
+                Button("Remove exercise",role:.destructive) { save(nil,nil); dismiss() }
             }
             .scrollContentBackground(.hidden).background(Color.paper)
             .navigationTitle("Exercise targets").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement:.confirmationAction) { Button("Apply") { save(move); dismiss() } }
+                ToolbarItem(placement:.confirmationAction) { Button("Apply") { save(move,partner); dismiss() } }
             }
             .sheet(isPresented:$swaps) {
                 NavigationStack {
@@ -246,6 +275,9 @@ struct MoveEditor: View {
                         let original = move
                         move = new.example
                         move.finisher = original.finisher
+                        move.superset = original.superset
+                        move.rest = original.rest
+                        move.transition = original.transition
                         swaps = false
                     }.toolbar { Button("Cancel") { swaps = false } }
                 }.sheetTheme()
@@ -254,3 +286,47 @@ struct MoveEditor: View {
         }.sheetTheme()
     }
 }
+
+struct BreakFields: View {
+    @Binding var seconds: Int
+    @Binding var transition: Int?
+    let grouped: Bool
+    var body: some View {
+        Section {
+            if grouped {
+                DurationField(title:"Between exercises",seconds:Binding(get:{ transition ?? 0 },set:{ transition = $0 }))
+            }
+            DurationField(title:grouped ? "After each round" : "After each set",seconds:$seconds)
+        } header: { Text("Rest timer") } footer: {
+            Text(grouped ? "Shared by this superset. Choose 0:00 to go straight to the next exercise." : "Choose 0:00 for no automatic break.")
+        }
+    }
+}
+
+struct DurationField: View {
+    let title: String
+    @Binding var seconds: Int
+    var body: some View {
+        DisclosureGroup {
+            HStack {
+                Picker("Minutes",selection:Binding(get:{ seconds/60 },set:{ seconds = $0*60 + seconds%60 })) {
+                    ForEach(0..<60,id:\.self) { Text("\($0) min").tag($0) }
+                }
+                Picker("Seconds",selection:Binding(get:{ seconds%60 },set:{ seconds = seconds/60*60 + $0 })) {
+                    ForEach(0..<60,id:\.self) { Text("\($0) sec").tag($0) }
+                }
+            }.pickerStyle(.wheel).frame(height:132).clipped()
+            ScrollView(.horizontal,showsIndicators:false) {
+                HStack {
+                    ForEach([0,15,30,45,60,90,120,180,300],id:\.self) { value in
+                        Button(value == 0 ? "Off" : durationText(value)) { seconds = value }
+                            .font(.subheadline.bold()).padding(10).background(Color.blush,in:Capsule()).buttonStyle(.plain)
+                    }
+                }
+            }
+        } label: {
+            HStack { Text(title); Spacer(); Text(seconds == 0 ? "Off" : durationText(seconds)).monospacedDigit().foregroundStyle(Color.berry) }
+        }
+    }
+}
+func durationText(_ n: Int) -> String { String(format:"%d:%02d",n/60,n%60) }

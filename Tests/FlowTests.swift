@@ -93,6 +93,34 @@ import XCTest
         XCTAssertTrue(made.waitForExistence(timeout:6))
     }
 
+    func testPairAndRest() {
+        launch()
+        tap(app.buttons["Routines"])
+        tap(app.buttons["routine-Strength & Stability"])
+        tap(app.buttons["target-walk"])
+        tap(app.buttons["supersetPicker"])
+        tap(app.buttons["Dead bug"])
+        tap(app.buttons["Apply"])
+        tap(app.buttons["Save"])
+        tap(app.buttons["Today"])
+        tap(app.buttons["Switch routine"])
+        tap(app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Strength & Stability,")).firstMatch)
+        tap(app.buttons["startWorkout"])
+        tap(app.buttons["set-0"])
+        tap(app.buttons["nextExercise"])
+        XCTAssertTrue(app.staticTexts["Dead bug"].waitForExistence(timeout:5))
+        tap(app.buttons["restOptions"])
+        tap(app.buttons["startBreak"])
+        tap(app.buttons["Pause rest"])
+        tap(app.buttons["Add 15 seconds"])
+        tap(app.buttons["Save for later"])
+        app.terminate()
+        launch(false)
+        tap(app.buttons["startWorkout"])
+        tap(app.buttons["Resume rest"])
+        tap(app.buttons["Skip"])
+    }
+
     func testTablet() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
         XCUIDevice.shared.orientation = .portrait

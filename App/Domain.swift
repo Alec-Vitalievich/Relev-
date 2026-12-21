@@ -85,6 +85,8 @@ struct Move: Identifiable, Hashable, Codable {
     var sets: Int
     var low: Int
     var high: Int
+    var superset: UUID?
+    var transition: Int?
     var rest: Int
     var finisher: Bool
 
@@ -111,14 +113,62 @@ struct Routine: Codable, Identifiable, Equatable {
     var schedule: String { days.isEmpty ? "Any day" : days.sorted().map { Day.labels[$0] }.joined(separator: " · ") }
     var label: String { day.map { "Day \($0)" } ?? "My routine" }
     var rounds: Int { moves.filter(\.finisher).map(\.sets).max() ?? 0 }
-    var ordered: [Move] { moves.filter { !$0.finisher } + moves.filter(\.finisher) }
+    var ordered: [Move] {
+        var result = [Move]()
+        var seen = Set<UUID>()
+        for var move in moves where !move.finisher {
+            if let group = move.superset {
+                guard seen.insert(group).inserted else { continue }
+                let members = moves.filter { !$0.finisher && $0.superset == group }
+                if members.count > 1 { result += members; continue }
+                move.superset = nil
+                move.transition = nil
+            }
+            result.append(move)
+        }
+        return result + moves.filter(\.finisher)
+    }
+
+    func groupName(_ id: UUID) -> String {
+        let groups = moves.compactMap(\.superset)
+        return "Superset " + String(Set(groups.prefix { $0 != id }).count + 1)
+    }
+
+    mutating func link(_ first: String, with second: String) {
+        guard let a = moves.first(where: { $0.id == first && !$0.finisher }),
+              let b = moves.first(where: { $0.id == second && !$0.finisher }),
+              first != second, b.superset == nil else { return }
+        let group = a.superset ?? UUID()
+        for i in moves.indices where moves[i].id == first || moves[i].id == second {
+            moves[i].superset = group
+            moves[i].rest = a.rest
+            moves[i].transition = a.transition ?? 0
+        }
+        moves = ordered
+    }
+
+    mutating func setBreaks(for move: Move) {
+        for i in moves.indices where moves[i].id == move.id || (move.superset != nil && moves[i].superset == move.superset) {
+            moves[i].rest = move.rest
+            moves[i].transition = move.transition
+        }
+    }
     func minutes(in data: TrainingData) -> Int {
         var seconds = 0
+        var timed = Set<UUID>()
         for m in moves {
             let ex = data.exercise(m.id)
             let pace = ex.measure == .reps ? 3 : ex.measure == .sec ? 1 : 60
             let work = m.low * pace * (ex.side ? 2 : 1)
-            seconds += work * m.sets + m.rest * (m.sets - 1) + (m.finisher ? 10 : 40)
+            seconds += work * m.sets + (m.finisher ? 10 : 40)
+            if let group = m.superset {
+                guard timed.insert(group).inserted else { continue }
+                let sets = moves.filter { $0.superset == group }.map(\.sets)
+                let rounds = sets.max() ?? 1
+                seconds += (sets.reduce(0,+) - rounds) * (m.transition ?? 0) + (rounds - 1) * m.rest
+            } else {
+                seconds += m.rest * (m.sets - 1)
+            }
         }
         return max(1, Int(ceil(Double(seconds) / 60)))
     }
@@ -169,12 +219,45 @@ struct Workout: Identifiable, Codable, Equatable {
     var note = ""
     var index = 0
     var restEnd: Date?
+    var pausedRest: Int?
+    mutating func startRest(_ seconds: Int, now: Date = .now) {
+        pausedRest = nil
+        restEnd = seconds > 0 ? now.addingTimeInterval(Double(seconds)) : nil
+    }
+    func remaining(at now: Date) -> Int {
+        pausedRest ?? max(0,Int(ceil(restEnd?.timeIntervalSince(now) ?? 0)))
+    }
+    mutating func adjustRest(_ delta: Int, now: Date = .now) {
+        let seconds = min(3599,max(0,remaining(at:now) + delta))
+        if pausedRest != nil && seconds > 0 { pausedRest = seconds }
+        else { startRest(seconds,now:now) }
+    }
+    mutating func pauseOrResume(now: Date = .now) {
+        if let pausedRest { startRest(pausedRest,now:now) }
+        else if remaining(at:now) > 0 { pausedRest = remaining(at:now); restEnd = nil }
+    }
+    var groupNext: Int? {
+        guard let group = entries[index].target.superset else { return nil }
+        return firstInGroup(group)
+    }
+    private func firstInGroup(_ group: UUID) -> Int? {
+        entries.indices.filter { entries[$0].target.superset == group && !entries[$0].finished }
+            .min { entries[$0].completed.count < entries[$1].completed.count }
+    }
+    var breakAfterSet: Int {
+        let current = entries[index]
+        guard let next = groupNext, entries[next].completed.count < current.completed.count else { return current.target.rest }
+        return current.target.transition ?? 0
+    }
     var count: Int { entries.reduce(0) { $0 + $1.completed.count } }
     var total: Int { entries.reduce(0) { $0 + $1.sets.count } }
 
     // Strength work is sequential. Finishers alternate exercises each round.
     var nextIndex: Int? {
-        if let i = entries.firstIndex(where: { !$0.target.finisher && !$0.finished }) { return i }
+        if let i = entries.firstIndex(where: { !$0.target.finisher && !$0.finished }) {
+            if let group = entries[i].target.superset { return firstInGroup(group) }
+            return i
+        }
         return entries.indices.filter { !entries[$0].finished }
             .min { entries[$0].completed.count < entries[$1].completed.count }
     }
@@ -182,7 +265,7 @@ struct Workout: Identifiable, Codable, Equatable {
     func saved() -> Workout {
         var w = self
         w.index = 0
-        w.restEnd = nil
+        w.startRest(0)
         return w
     }
 }
@@ -326,11 +409,12 @@ extension TrainingData {
                   r.days.allSatisfy({ (0..<7).contains($0) }), Catalog.covers.contains(r.cover) else { return false }
             return r.moves.allSatisfy { m in
                 ids.contains(m.id) && (1...15).contains(m.sets) && m.low > 0 && m.low <= m.high &&
-                m.high <= exercise(m.id).measure.limit && (0...300).contains(m.rest)
+                m.high <= exercise(m.id).measure.limit && (0...3599).contains(m.rest) &&
+                (0...3599).contains(m.transition ?? 0) && !(m.finisher && m.superset != nil)
             }
         }
         for w in log + (draft.map { [$0] } ?? []) {
-            guard valid(w.routine), w.entries.indices.contains(w.index), w.entries.map(\.target) == w.routine.ordered else { return false }
+            guard (0...3599).contains(w.pausedRest ?? 0), valid(w.routine), w.entries.indices.contains(w.index), w.entries.map(\.target) == w.routine.ordered else { return false }
             for e in w.entries {
                 guard e.sets.count == e.target.sets else { return false }
                 for s in e.sets {

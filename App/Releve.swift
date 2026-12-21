@@ -77,12 +77,17 @@ enum SectionTab: String, CaseIterable {
 
 @main struct ReleveApp: App {
     @State private var studio = Studio()
+    @Environment(\.scenePhase) private var phase
+    @AppStorage("keepAwake") private var keepAwake = true
     var body: some Scene {
         WindowGroup {
             Root()
                 .environment(studio)
                 .tint(Color.berry)
                 .preferredColorScheme(.light)
+                .onChange(of: keepAwake && phase == .active, initial: true) { _, awake in
+                    UIApplication.shared.isIdleTimerDisabled = awake
+                }
         }
     }
 }

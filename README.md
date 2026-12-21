@@ -34,6 +34,13 @@ For your own iPhone or iPad, connect it to the Mac and select it as the run dest
 4. The down arrow saves your place. **Finish → Save workout** saves even a partial session to **Calendar**. Select a saved workout to review, correct or delete it. Select an earlier date and tap **Log a workout** to backfill a session.
 5. **Progress** shows the last-set chart, weekly streak, total workout count and upcoming targets by routine. Tap a movement for details and earlier sets.
 
+## Supersets, breaks and screen time
+
+- In **Routines**, open a routine with at least two regular exercises. Tap one, choose **Superset with**, pick its partner, then tap **Apply → Save**. Repeat on a linked exercise to add another member. Use **Leave superset** to unlink it. Finishers keep their own rounds.
+- Set **Between exercises** and **After each round** separately. Tap a duration for presets or set minutes and seconds up to 59:59. Zero skips the timer. Tap **Next in superset** after logging a set to rotate through the exercises. Shorter exercises drop out when their sets are complete.
+- During training, tap **Rest** to start a one-time break or edit the remaining workout. **Also update routine** saves the timing for next time. Pause, resume, add or subtract 15 seconds, or skip from the timer bar.
+- **Settings → Keep screen awake** is on by default on each device. Relevé releases Auto-Lock when it leaves the foreground. Turn this setting off to conserve battery.
+
 ## Ballerina conditioning
 
 | Routine | Initial schedule | Workout |

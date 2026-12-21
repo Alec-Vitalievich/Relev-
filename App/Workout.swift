@@ -5,6 +5,7 @@ struct WorkoutView: View {
     @Environment(\.dismiss) var dismiss
     @State var session: Workout
     let editing: Bool
+    @State private var breaks = false
     @State private var guide = false
     @State private var list = false
     @State private var review = false
@@ -18,6 +19,7 @@ struct WorkoutView: View {
     private var nextSet: Int? { current.sets.firstIndex(where: { !$0.done }) }
     private var next: Int? {
         let entries = session.entries
+        if let partner = session.groupNext { return partner }
         if !current.target.finisher {
             if let later = entries.indices.first(where: { $0 > session.index && !entries[$0].finished }) {
                 return later
@@ -28,6 +30,7 @@ struct WorkoutView: View {
     }
     private var moveOn: Bool {
         if current.finished { return true }
+        if let partner = session.groupNext { return partner != session.index }
         guard let next, current.target.finisher else { return false }
         return current.completed.count > session.entries[next].completed.count
     }
@@ -38,6 +41,7 @@ struct WorkoutView: View {
     }
     private var actionTitle: String {
         if session.nextIndex == nil { return "Review workout" }
+        if moveOn && !editing && current.target.superset != nil && session.groupNext != nil { return "Next in superset" }
         if moveOn || editing { return "Next exercise" }
         if !canLog {
             return ex.gear.weighted && nextSet.map { current.sets[$0].kg == nil } == true ? "Enter a weight" : "Enter \(ex.measure.rawValue)"
@@ -50,9 +54,9 @@ struct WorkoutView: View {
         let wasDone = current.sets[i].done
         session.entries[session.index].sets[i].done.toggle()
         holdEnd = nil
-        if !wasDone && studio.data.autoRest && !editing && current.target.rest > 0 && session.nextIndex != nil {
-            session.restEnd = .now.addingTimeInterval(TimeInterval(current.target.rest))
-        } else { session.restEnd = nil }
+        if !wasDone && studio.data.autoRest && !editing && session.nextIndex != nil {
+            session.startRest(session.breakAfterSet)
+        } else { session.startRest(0) }
     }
 
     var body: some View {
@@ -64,6 +68,12 @@ struct WorkoutView: View {
                             .font(.subheadline.bold()).foregroundStyle(Color.berry)
                     }.accessibilityIdentifier("workoutList")
                     Spacer()
+                    if !editing {
+                        Button { breaks = true } label: {
+                            Label("Rest",systemImage:"timer").font(.subheadline.bold()).foregroundStyle(Color.berry).padding(8).background(Color.blush,in:Capsule())
+                        }.accessibilityIdentifier("restOptions")
+                    }
+                    Spacer()
                     Text("\(session.count) / \(session.total) sets").font(.subheadline.bold()).foregroundStyle(Color.muted)
                 }.padding(.top,6)
                 ProgressView(value:Double(session.count),total:Double(max(session.total,1))).padding(.vertical,10)
@@ -72,6 +82,14 @@ struct WorkoutView: View {
                         VStack(alignment:.leading,spacing:14) {
                             HStack(alignment:.center) {
                                 VStack(alignment:.leading,spacing:4) {
+                                    if let group = current.target.superset {
+                                        Text(session.routine.groupName(group) + " · Round " + String(max(1,min(current.completed.count + (moveOn ? 0 : 1),current.sets.count)))).smallLabel()
+                                        if let partner = session.groupNext, partner != session.index {
+                                            Text("Next · " + studio.data.exercise(session.entries[partner].id).name).font(.caption.bold()).foregroundStyle(Color.berry)
+                                        } else {
+                                            Text("With · " + session.entries.filter { $0.target.superset == group && $0.id != current.id }.map { studio.data.exercise($0.id).name }.joined(separator:" + ")).font(.caption).foregroundStyle(Color.muted)
+                                        }
+                                    }
                                     Text(ex.name).font(.display(26))
                                     Text(current.target.target(ex)).font(.subheadline).foregroundStyle(Color.muted)
                                 }
@@ -112,8 +130,8 @@ struct WorkoutView: View {
                         scroll.scrollTo("start",anchor:.top)
                     }
                 }
-                if let end = session.restEnd, !editing {
-                    Countdown(end:end,title:"Rest") { session.restEnd = nil }
+                if !editing && input == nil && (session.restEnd != nil || session.pausedRest != nil) {
+                    RestBar(session:$session)
                 }
                 if input != nil {
                     HStack {
@@ -148,6 +166,22 @@ struct WorkoutView: View {
             if !editing && !closed { studio.data.draft = value }
         }
         .sheet(isPresented:$guide) { Guide(move:current.target) }
+        .sheet(isPresented:$breaks) {
+            WorkoutBreaks(move:current.target) { move, save, start in
+                if let move {
+                    session.routine.setBreaks(for:move)
+                    for i in session.entries.indices { session.entries[i].target = session.routine.moves[i] }
+                    if save, let i = studio.data.routines.firstIndex(where:{ $0.id == session.routine.id }),
+                       let original = studio.data.routines[i].moves.first(where:{ $0.id == move.id && $0.superset == move.superset }) {
+                        var updated = original
+                        updated.rest = move.rest
+                        updated.transition = move.transition
+                        studio.data.routines[i].setBreaks(for:updated)
+                    }
+                }
+                if let start { holdEnd = nil; session.startRest(start) }
+            }
+        }
         .sheet(isPresented:$list) { overview }
         .sheet(isPresented:$swaps) { swapMenu }
         .alert("Discard workout?",isPresented:$discard) {
@@ -264,7 +298,7 @@ struct WorkoutView: View {
                 Countdown(end:holdEnd,title:ex.side ? "This side" : "Exercise") { self.holdEnd = nil }
             } else {
                 Button {
-                    session.restEnd = nil
+                    session.startRest(0)
                     holdEnd = .now.addingTimeInterval(Double(n) * (ex.measure == .min ? 60 : 1))
                 } label: {
                     Label("Time \(n) \(ex.unit)",systemImage:"timer").frame(maxWidth:.infinity).capsuleButton(solid:false)
@@ -285,7 +319,10 @@ struct WorkoutView: View {
                         HStack {
                             let exercise = studio.data.exercise(e.id)
                             PreviewTile(exercise:exercise,size:42)
-                            Text(exercise.name).font(.subheadline.bold()).foregroundStyle(Color.ink)
+                            VStack(alignment:.leading) {
+                                if let group = e.target.superset { Text(session.routine.groupName(group)).smallLabel() }
+                                Text(exercise.name).font(.subheadline.bold()).foregroundStyle(Color.ink)
+                            }
                             Spacer()
                             Text("\(e.completed.count)/\(e.target.sets)").font(.subheadline)
                             if e.finished { Image(systemName:"checkmark.circle.fill") }
@@ -304,6 +341,9 @@ struct WorkoutView: View {
                 var move = replacement.measure == ex.measure ? current.target : replacement.example
                 move.id = replacement.id
                 move.finisher = current.target.finisher
+                move.superset = current.target.superset
+                move.transition = current.target.transition
+                move.rest = current.target.rest
                 let plan = studio.data.plan(move,before:session.date)
                 let newSet = LoggedSet(kg:plan.kg,count:plan.count)
                 session.routine.moves[session.index] = move
@@ -352,5 +392,65 @@ struct Countdown: View {
                 Button(n == 0 ? "Dismiss" : title == "Rest" ? "Skip" : "Stop") { stop() }.font(.subheadline.bold())
             }.font(.headline).foregroundStyle(Color.berry).panel(13,radius:15,fill:.blush)
         }
+    }
+}
+
+struct RestBar: View {
+    @Binding var session: Workout
+    var body: some View {
+        TimelineView(.periodic(from:.now,by:1)) { context in
+            let seconds = session.remaining(at:context.date)
+            HStack(spacing:6) {
+                Text(seconds == 0 ? "Rest complete" : durationText(seconds)).font(.headline).monospacedDigit()
+                    .accessibilityLabel("Rest " + durationText(seconds))
+                Spacer(minLength:0)
+                if seconds > 0 {
+                    Button("−15") { session.adjustRest(-15) }.frame(minWidth:40,minHeight:44).accessibilityLabel("Subtract 15 seconds")
+                    Button { session.pauseOrResume() } label: {
+                        Image(systemName:session.pausedRest == nil ? "pause.fill" : "play.fill").frame(width:40,height:44)
+                    }.accessibilityLabel(session.pausedRest == nil ? "Pause rest" : "Resume rest")
+                }
+                Button("+15") { session.adjustRest(15) }.frame(minWidth:40,minHeight:44).accessibilityLabel("Add 15 seconds")
+                Button(seconds == 0 ? "Dismiss" : "Skip") { session.startRest(0) }.frame(minHeight:44)
+            }.font(.subheadline.bold()).foregroundStyle(Color.berry).panel(8,radius:15,fill:.blush)
+        }
+    }
+}
+
+struct WorkoutBreaks: View {
+    @Environment(Studio.self) var studio
+    @Environment(\.dismiss) var dismiss
+    @State var move: Move
+    @State private var save = false
+    @State private var manual = 60
+    var apply: (Move?,Bool,Int?) -> Void
+    var body: some View {
+        @Bindable var studio = studio
+        NavigationStack {
+            Form {
+                Section("One-time break") {
+                    DurationField(title:"Duration",seconds:$manual)
+                    Button("Start \(durationText(manual)) now",systemImage:"timer") {
+                        apply(nil,false,manual); dismiss()
+                    }.disabled(manual == 0).accessibilityIdentifier("startBreak")
+                }
+                Section {
+                    Toggle("Start rest timer automatically",isOn:$studio.data.autoRest)
+                } footer: { Text("Applies to all workouts immediately.") }
+                BreakFields(seconds:$move.rest,transition:$move.transition,grouped:move.superset != nil)
+                Section {
+                    if let routine = studio.data.routines.first(where:{ $0.id == studio.run?.routine.id }),
+                       routine.moves.contains(where:{ $0.id == move.id && $0.superset == move.superset }) {
+                        Toggle("Also update routine",isOn:$save)
+                    }
+                    Button("Apply and start rest") { apply(move,save,move.rest); dismiss() }
+                } footer: { Text("Tap Apply to change upcoming breaks. Choose Apply and start rest to replace the current timer too.") }
+            }
+            .navigationTitle("Rest settings").navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement:.confirmationAction) { Button("Apply") { apply(move,save,nil); dismiss() } }
+            }
+        }.sheetTheme().onAppear { manual = move.rest > 0 ? move.rest : 60 }
     }
 }

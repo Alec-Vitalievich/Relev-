@@ -87,6 +87,7 @@ struct MoveRow: View {
             VStack(alignment: .leading, spacing: 5) {
                 Text(ex.name).font(.system(.body, design: .rounded, weight: .semibold))
                     .foregroundStyle(Color.ink).multilineTextAlignment(.leading)
+                if move.superset != nil { Label("Superset",systemImage:"link").font(.caption.bold()).foregroundStyle(Color.berry) }
                 Text(move.target(ex)).font(.subheadline).foregroundStyle(Color.muted)
             }
             Spacer(minLength: 0)

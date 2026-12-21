@@ -27,6 +27,37 @@ import Foundation
             }
             precondition(session.nextIndex == nil && session.count == session.total)
         }
+        var paired = Routine(name:"Pairs",moves:[Move("bug",3,8),Move("bird",2,8),Move("side",2,20),Move("plank",1,30)])
+        paired.link("bug",with:"side")
+        paired.link("bird",with:"plank")
+        precondition(paired.moves.map(\.id) == ["bug","side","bird","plank"])
+        var timing = paired.moves[0]
+        timing.transition = 7
+        timing.rest = 412
+        paired.setBreaks(for:timing)
+        var pairSession = data.begin(paired)
+        for (step,i) in [0,1,0,1,0,2,3,2].enumerated() {
+            precondition(pairSession.nextIndex == i)
+            pairSession.index = i
+            let set = pairSession.entries[i].completed.count
+            pairSession.entries[i].sets[set].done = true
+            precondition(pairSession.breakAfterSet == [7,412,7,412,412,0,60,60][step])
+        }
+        precondition(pairSession.nextIndex == nil)
+        pairSession.startRest(89,now:now)
+        pairSession.pauseOrResume(now:now.addingTimeInterval(10))
+        pairSession.adjustRest(15,now:now.addingTimeInterval(20))
+        precondition(pairSession.pausedRest == 94)
+        var pending = data
+        pending.draft = pairSession
+        let restored = try JSONDecoder().decode(TrainingData.self,from:JSONEncoder().encode(pending))
+        precondition(restored == pending && restored.canRestore)
+        pairSession.pauseOrResume(now:now)
+        precondition(pairSession.remaining(at:now.addingTimeInterval(1)) == 93)
+        pairSession.adjustRest(-120,now:now)
+        precondition(pairSession.restEnd == nil && pairSession.pausedRest == nil)
+        paired.moves.removeFirst()
+        precondition(paired.ordered[0].superset == nil)
         let m = Move("goblet",3,8,10)
         let r = Routine(name:"Strength",moves:[m])
         func lifted(_ daysAgo: Int,_ reps: Int,_ kg: Double = 20,_ effort: Effort = .easy) -> Workout {
