@@ -42,6 +42,87 @@ enum Mass: String, Codable, CaseIterable {
     }
 }
 
+/// The bar and the plate sizes someone trains with, in one unit.
+struct BarSetup: Codable, Equatable {
+    var weight: Double
+    var plates: [Double]
+
+    static let kg = BarSetup(weight: 20, plates: [25, 20, 15, 10, 5, 2.5, 1.25])
+    static let lb = BarSetup(weight: 45, plates: [45, 35, 25, 10, 5, 2.5])
+
+    static func bars(_ unit: Mass) -> [Double] {
+        unit == .kg ? [5, 6, 7.5, 8, 10, 12, 12.5, 15, 20, 25] : [10, 15, 18, 20, 22, 25, 30, 33, 35, 44, 45, 55, 60]
+    }
+    static func sizes(_ unit: Mass) -> [Double] {
+        unit == .kg ? [25, 20, 15, 10, 5, 2.5, 2, 1.5, 1.25, 1, 0.5, 0.25] : [55, 45, 35, 25, 15, 10, 5, 2.5, 1.25, 1, 0.5, 0.25]
+    }
+    mutating func set(_ plate: Double, owned: Bool) {
+        plates.removeAll { $0 == plate }
+        if owned { plates.append(plate) }
+        plates.sort(by: >)
+    }
+    // Plates in quarter steps keep the sums in BarLoad small.
+    var valid: Bool {
+        weight > 0 && weight <= 200 && Set(plates).count == plates.count &&
+        plates.allSatisfy { (0.25...100).contains($0) && ($0 * 4).rounded() == $0 * 4 }
+    }
+}
+
+/// The fewest plates that make a weight, or the closest weight below it.
+struct BarLoad: Equatable {
+    var side: [Double]
+    var total: Double
+    var exact: Bool
+
+    /// Everything is in the unit on screen. Returns nil when the weight is lighter than the bar.
+    init?(_ weight: Double, bar: Double, plates: [Double]) {
+        let limit = 0.0...5000.0
+        guard limit.contains(weight), limit.contains(bar) else { return nil }
+        // Whole hundredths, as shown on screen, drop the tiny errors left by converting kg and lb.
+        func whole(_ value: Double) -> Int { Int((value * 100).rounded()) }
+        let gap = whole(weight) - whole(bar)
+        guard gap >= 0 else { return nil }
+        let pairs = Set(plates.filter(limit.contains).map { 2 * whole($0) }).filter { $0 > 0 }.sorted(by: >)
+        // Counting in the largest step shared by every pair keeps the table short.
+        let step = pairs.reduce(0) { a, b in
+            var (x, y) = (a, b)
+            while y > 0 { (x, y) = (y, x % y) }
+            return x
+        }
+        let sizes = pairs.map { $0 / step }
+        let room = step > 0 ? gap / step : 0
+        // The fewest pairs for each weight up to the gap. More than room means it can’t be made.
+        var fewest = [0] + Array(repeating: room + 1, count: room)
+        for weight in fewest.indices {
+            for size in sizes where size <= weight {
+                fewest[weight] = min(fewest[weight], fewest[weight - size] + 1)
+            }
+        }
+        var left = fewest.lastIndex { $0 <= room } ?? 0
+        let added = left * step
+        var side = [Double]()
+        for size in sizes {
+            while left >= size && fewest[left - size] == fewest[left] - 1 {
+                side.append(Double(size * step) / 200)
+                left -= size
+            }
+        }
+        self.side = side
+        total = Double(whole(bar) + added) / 100
+        exact = added == gap
+    }
+
+    /// For example “Each side: 20 + 5 + 1.25”. Three or more of a size are counted: “3 × 20”.
+    var text: String {
+        guard !side.isEmpty else { return "Just the bar" }
+        let sizes = Set(side).sorted(by: >).map { size in
+            let count = side.filter { $0 == size }.count
+            return count > 2 ? "\(count) × \(size.tidy)" : Array(repeating: size.tidy, count: count).joined(separator: " + ")
+        }
+        return "Each side: " + sizes.joined(separator: " + ")
+    }
+}
+
 enum Measure: String, Codable, CaseIterable {
     case reps, sec, min
     var step: Int { self == .reps ? 1 : 5 }
@@ -301,7 +382,14 @@ struct TrainingData: Codable, Equatable {
     var increment = 1.0
     var barIncrement = 2.5
     var autoRest = true
+    var kgBar = BarSetup.kg
+    var lbBar = BarSetup.lb
 
+    /// The bar and plates for the unit in use.
+    var bar: BarSetup {
+        get { unit == .kg ? kgBar : lbBar }
+        set { if unit == .kg { kgBar = newValue } else { lbBar = newValue } }
+    }
     var library: [Exercise] { Catalog.all + extra }
     func exercise(_ id: String) -> Exercise {
         Catalog.byID[id] ?? extra.first(where: { $0.id == id }) ?? Catalog.unknown
@@ -343,6 +431,18 @@ struct TrainingData: Codable, Equatable {
     }
     func setLabel(_ set: LoggedSet, _ exercise: Exercise) -> String {
         (set.kg.map { unit.label($0) + " × " } ?? "") + "\(set.count) \(exercise.unit)"
+    }
+    /// What to put on the bar for the next set, or nil if there is no barbell weight to load.
+    func plates(for entry: Entry) -> String? {
+        guard exercise(entry.id).gear == .bar, let i = entry.sets.firstIndex(where: { !$0.done }),
+              let kg = entry.sets[i].kg else { return nil }
+        // Name the set when the others use a different weight.
+        let mixed = entry.sets.contains { $0.kg != kg }
+        let name = mixed ? (entry.target.finisher ? "Round" : "Set") + " \(i + 1) · " : ""
+        guard let load = BarLoad(kg * unit.factor, bar: bar.weight, plates: bar.plates) else {
+            return name + "Lighter than your \(bar.weight.tidy) \(unit.rawValue) bar"
+        }
+        return name + (load.exact ? "" : "Closest: \(load.total.tidy) \(unit.rawValue) · ") + load.text
     }
     func best(_ id: String, before: Date = .distantFuture, excluding: UUID? = nil) -> (date: Date, set: LoggedSet)? {
         // The log runs from newest to oldest. A tie goes to the day you first reached it.
@@ -440,6 +540,8 @@ extension TrainingData {
         try c.read(.increment, into: &increment)
         try c.read(.barIncrement, into: &barIncrement)
         try c.read(.autoRest, into: &autoRest)
+        try c.read(.kgBar, into: &kgBar)
+        try c.read(.lbBar, into: &lbBar)
     }
 }
 
@@ -455,6 +557,7 @@ extension TrainingData {
     var canRestore: Bool {
         let ids = Set(library.map(\.id))
         guard ids.count == library.count, increment > 0, barIncrement > 0,
+              kgBar.valid, lbBar.valid,
               Set(routines.map(\.id)).count == routines.count,
               Set(log.map(\.id)).count == log.count,
               log.allSatisfy({ $0.count > 0 && $0.id != draft?.id && $0.date <= Day.plus(1,.now) }),

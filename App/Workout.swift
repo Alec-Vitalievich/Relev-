@@ -313,6 +313,7 @@ struct WorkoutView: View {
                     .accessibilityIdentifier("set-\(i)")
                 }
             }
+            if !editing { PlateLine(entry:current) }
         }.id(current.id).panel(12,radius:18)
     }
 
@@ -376,6 +377,19 @@ struct WorkoutView: View {
                 swaps = false
             }.toolbar { Button("Cancel") { swaps = false } }
         }.sheetTheme()
+    }
+}
+
+/// Which plates to put on each side of the bar for the next set.
+struct PlateLine: View {
+    @Environment(Studio.self) var studio
+    let entry: Entry
+    var body: some View {
+        if let line = studio.data.plates(for:entry) {
+            Text(line).font(.footnote.weight(.semibold)).foregroundStyle(Color.berry)
+                .fixedSize(horizontal:false,vertical:true)
+                .accessibilityIdentifier("plates")
+        }
     }
 }
 
