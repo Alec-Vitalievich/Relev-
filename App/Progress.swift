@@ -96,7 +96,7 @@ struct ProgressScreen: View {
     }
     func stat(_ icon: String, _ value: Int, _ title: String) -> some View {
         VStack(spacing:6) {
-            Image(systemName:icon).foregroundStyle(Color.rose)
+            Image(systemName:icon).foregroundStyle(Color.rose).frame(height:22)
             Text("\(value)").font(.display(27))
             Text(title).font(.caption).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.75)
         }.frame(maxWidth:.infinity)
