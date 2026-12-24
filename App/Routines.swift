@@ -20,7 +20,7 @@ struct RoutinesView: View {
                                     Text(r.label).smallLabel()
                                     Text(r.name).font(.display(24)).multilineTextAlignment(.leading)
                                         .lineLimit(2).minimumScaleFactor(0.7).frame(maxWidth:202,alignment:.leading)
-                                    Text("\(r.moves.count) exercises · ~\(r.minutes(in:studio.data)) min").font(.subheadline)
+                                    Text("\(counted(r.moves.count,"exercise")) · ~\(r.minutes(in:studio.data)) min").font(.subheadline)
                                 }.frame(maxWidth:.infinity,minHeight:119,alignment:.leading).padding(17)
                                 .background {
                                     GeometryReader { geo in
@@ -108,6 +108,7 @@ struct RoutineEditor: View {
     @State private var selected: Move?
     @State private var adding = false
     @State private var reset = false
+    @State private var changed = false
     private var name: String { routine.name.trimmingCharacters(in:.whitespacesAndNewlines) }
     var body: some View {
         NavigationStack {
@@ -120,6 +121,7 @@ struct RoutineEditor: View {
                                 Image(cover).resizable().aspectRatio(1.5,contentMode:.fit).clipShape(RoundedRectangle(cornerRadius:10))
                                     .overlay(RoundedRectangle(cornerRadius:10).strokeBorder(routine.cover == cover ? Color.berry : .clear,lineWidth:2.4))
                             }.buttonStyle(.plain).accessibilityLabel(cover + " cover")
+                                .accessibilityAddTraits(routine.cover == cover ? .isSelected : [])
                         }
                     }
                 }.warmRows(scheme)
@@ -212,6 +214,9 @@ struct RoutineEditor: View {
                 Button("Cancel",role:.cancel) {}
             }
         }.sheetTheme()
+        // A swipe down would throw the changes away. Cancel still does.
+        .onChange(of:routine) { _,_ in changed = true }
+        .interactiveDismissDisabled(changed)
     }
 }
 

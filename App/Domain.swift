@@ -15,6 +15,11 @@ enum Day {
     }
     static func monday(_ date: Date) -> Date { plus(-index(date), start(date)) }
     static func month(_ date: Date) -> Date { calendar.dateInterval(of: .month, for: date)!.start }
+    /// The hours of a day, or the days of a month. Quicker than comparing every date with the calendar.
+    static func span(_ unit: Calendar.Component, _ date: Date) -> Range<Date> {
+        let whole = calendar.dateInterval(of: unit, for: date)!
+        return whole.start..<whole.end
+    }
     static func label(_ date: Date) -> String { date.formatted(.dateTime.month(.abbreviated).day()) }
     static func same(_ a: Date, _ b: Date) -> Bool { calendar.isDate(a, inSameDayAs: b) }
 }
@@ -127,6 +132,7 @@ enum Measure: String, Codable, CaseIterable {
     case reps, sec, min
     var step: Int { self == .reps ? 1 : 5 }
     var limit: Int { self == .sec ? 3600 : 300 }
+    func amount(_ n: Int) -> String { self == .reps ? counted(n, "rep") : "\(n) \(rawValue)" }
 }
 
 enum Gear: String, Codable, CaseIterable {
@@ -300,6 +306,24 @@ struct Entry: Codable, Equatable, Identifiable {
             sets[i].kg = weight
         }
     }
+
+    /// Unchecks a set while its number is blank, and checks it again once a new number is typed.
+    /// `unchecked` remembers that set for as long as someone keeps typing in the same box.
+    mutating func recheck(_ set: Int, valid: Bool, unchecked: inout Int?) {
+        if !valid && sets[set].done {
+            sets[set].done = false
+            unchecked = set
+        } else if valid && unchecked == set {
+            sets[set].done = true
+            unchecked = nil
+        }
+    }
+
+    /// Uses a starting weight chosen partway through a workout, before any set is checked.
+    mutating func start(at weight: Double?) {
+        guard let weight, completed.isEmpty else { return }
+        for i in sets.indices { sets[i].kg = weight }
+    }
 }
 
 struct Workout: Identifiable, Codable, Equatable {
@@ -398,7 +422,14 @@ struct TrainingData: Codable, Equatable {
         routines.lazy.compactMap { $0.moves.first { $0.id == id } }.first ?? exercise(id).example
     }
     func planned(_ date: Date) -> [Routine] { routines.filter { $0.days.contains(Day.index(date)) } }
-    func records(on date: Date) -> [Workout] { log.filter { Day.same($0.date, date) } }
+    func records(on date: Date) -> [Workout] {
+        let day = Day.span(.day, date)
+        return log.filter { day.contains($0.date) }
+    }
+    func records(inMonthOf date: Date) -> [Workout] {
+        let month = Day.span(.month, date)
+        return log.filter { month.contains($0.date) }
+    }
     func weekly(_ date: Date) -> [Workout] {
         let from = Day.monday(date), until = Day.plus(7, from)
         return log.filter { $0.date >= from && $0.date < until }
@@ -498,7 +529,7 @@ struct TrainingData: Codable, Equatable {
         }
         if lowest < move.high {
             let next = min(move.high, base + ex.measure.step)
-            return Plan(kg: load, count: next, reason: "Keep the same effort. Add \(next - base) \(ex.measure.rawValue) per set if comfortable.", stage: "Build \(ex.measure.rawValue)")
+            return Plan(kg: load, count: next, reason: "Keep the same effort. Add \(ex.measure.amount(next - base)) per set if comfortable.", stage: "Build \(ex.measure.rawValue)")
         }
         guard let w = load, w > 0 else {
             return Plan(kg: load, count: base, reason: "Stay at the top of your range and focus on smooth, controlled technique.", stage: "Maintain")

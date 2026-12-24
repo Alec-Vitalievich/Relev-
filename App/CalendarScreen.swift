@@ -45,7 +45,7 @@ struct CalendarScreen: View {
     var grid: some View {
         let range = Day.calendar.range(of:.day,in:.month,for:month) ?? 1..<31
         let leading = Day.index(month)
-        let total = studio.data.log.filter { Day.month($0.date) == month }.count
+        let total = studio.data.records(inMonthOf:month).count
         return VStack(spacing:16) {
             HStack {
                 Button { turn(-1) } label: { Image(systemName:"chevron.left").iconButton(36) }.accessibilityLabel("Previous month")
@@ -89,6 +89,7 @@ struct CalendarScreen: View {
             .background(selected ? Color.berryFill : done ? Color.petal : .clear,in:RoundedRectangle(cornerRadius:13))
             .overlay { if !selected && Day.same(d,studio.today) { RoundedRectangle(cornerRadius:13).strokeBorder(Color.rose) } }
         }.accessibilityLabel("\(d.formatted(date:.complete,time:.omitted)), \(done ? "logged" : planned ? "planned" : "rest")")
+            .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     var dayInfo: some View {

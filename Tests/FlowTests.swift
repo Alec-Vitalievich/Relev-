@@ -36,6 +36,13 @@ import XCTest
         if app.buttons["Done"].isHittable { app.buttons["Done"].tap() }
         XCTAssertEqual(app.textFields["weight-1"].value as? String,"12.5")
         tap(app.buttons["set-0"])
+        // Correcting a checked set leaves it checked.
+        let reps = app.textFields["count-0"]
+        reps.coordinate(withNormalizedOffset:CGVector(dx:0.92,dy:0.5)).tap()
+        reps.typeText(XCUIKeyboardKey.delete.rawValue + "8")
+        if app.buttons["Done"].isHittable { app.buttons["Done"].tap() }
+        XCTAssertEqual(reps.value as? String,"8")
+        XCTAssertEqual(app.buttons["set-0"].label,"Undo set 1")
         shot("Logging")
         tap(app.buttons["Save for later"])
         app.terminate()

@@ -117,6 +117,62 @@ func checkPlates() {
     precondition(data.canRestore)
 }
 
+/// Correcting a checked set, starting weights, and finding a day’s workouts.
+func checkCorrections() {
+    var entry = Entry(target:Move("goblet",3,8),sets:Array(repeating:LoggedSet(kg:20,count:8),count:3))
+    entry.sets[0].done = true
+    var unchecked: Int?
+    // Clear “8” and type “9”: blank for a moment, then checked again.
+    entry.sets[0].count = 0
+    entry.recheck(0,valid:false,unchecked:&unchecked)
+    precondition(!entry.sets[0].done && unchecked == 0)
+    entry.sets[0].count = 9
+    entry.recheck(0,valid:true,unchecked:&unchecked)
+    precondition(entry.sets[0].done && unchecked == nil && entry.completed.map(\.count) == [9])
+    // A set that wasn’t checked stays that way, and so does one left blank.
+    entry.recheck(1,valid:false,unchecked:&unchecked)
+    entry.recheck(1,valid:true,unchecked:&unchecked)
+    precondition(!entry.sets[1].done && unchecked == nil)
+    entry.recheck(0,valid:false,unchecked:&unchecked)
+    unchecked = nil
+    entry.recheck(0,valid:true,unchecked:&unchecked)
+    precondition(!entry.sets[0].done)
+    // A starting weight fills every set, but only before the first one is checked.
+    entry.start(at:nil)
+    precondition(entry.sets.allSatisfy { $0.kg == 20 })
+    entry.start(at:12.5)
+    precondition(entry.sets.allSatisfy { $0.kg == 12.5 })
+    entry.sets[0].done = true
+    entry.start(at:30)
+    precondition(entry.sets.allSatisfy { $0.kg == 12.5 })
+
+    // Days run from midnight to midnight, including the two that aren’t 24 hours long.
+    var data = TrainingData()
+    let move = Move("bug",1,8,12)
+    let r = Routine(name:"Mat",moves:[move])
+    func log(_ date: Date) {
+        var w = data.begin(r,on:date)
+        w.entries[0].sets[0].done = true
+        data.save(w)
+    }
+    let c = Day.calendar
+    let first = c.date(from:DateComponents(year:2024,month:1,day:1))!
+    for day in 0..<366 {
+        let start = Day.start(Day.plus(day,first)), end = Day.start(Day.plus(day+1,first))
+        log(start)
+        log(end.addingTimeInterval(-1))
+    }
+    for day in 0..<366 {
+        let date = Day.plus(day,first)
+        precondition(data.records(on:date) == data.log.filter { Day.same($0.date,date) } && data.records(on:date).count == 2)
+    }
+    precondition(data.records(inMonthOf:first).count == 62 && data.records(inMonthOf:Day.plus(40,first)).count == 58)
+    precondition(data.records(on:Day.plus(-1,first)).isEmpty && data.records(on:Day.plus(366,first)).isEmpty)
+    // One rep is singular.
+    precondition(data.plan(Move("bug",1,8,20),before:Day.plus(366,first)).reason.contains("Add 1 rep per set"))
+    precondition(Measure.reps.amount(2) == "2 reps" && Measure.sec.amount(5) == "5 sec" && Measure.min.amount(1) == "1 min")
+}
+
 @main enum LogicTests {
     static func main() throws {
         let now = Date.now, monday = Day.monday(now)
@@ -252,6 +308,7 @@ func checkPlates() {
         precondition(data.best("side")?.set.count == 20)
         try checkSaves()
         checkPlates()
-        print("Passed routine, circuit, load, history, unit, persistence, older save, streak, personal best and plate checks.")
+        checkCorrections()
+        print("Passed routine, circuit, load, history, unit, persistence, older save, streak, personal best, plate and correction checks.")
     }
 }

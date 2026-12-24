@@ -14,6 +14,7 @@ struct WorkoutView: View {
     @State private var holdEnd: Date?
     @State private var closed = false
     @State private var swaps = false
+    @State private var unchecked: Int?
     @FocusState private var input: String?
     var current: Entry { session.entries[session.index] }
     var ex: Exercise { studio.data.exercise(current.id) }
@@ -67,9 +68,16 @@ struct WorkoutView: View {
         .onChange(of:timerEnd,initial:true) { _, end in
             if !editing { studio.alarm.set(end,hold:holdEnd != nil) }
         }
+        // Moving to another box ends the correction.
+        .onChange(of:input) { _,_ in unchecked = nil }
+        .onChange(of:studio.data.seeds[ex.id]) { _,weight in
+            // Only the guide can set a starting weight here. Otherwise the exercise changed.
+            if guide && !editing { session.entries[session.index].start(at:weight) }
+        }
         .onDisappear {
             // A rest keeps counting after you leave the workout. A timed exercise doesn’t.
-            if !editing { studio.alarm.set(closed ? nil : session.restEnd) }
+            // Read the draft: by now a saved workout is in the log, so it can look like an edit.
+            studio.alarm.set(studio.data.draft?.restEnd)
         }
     }
 
@@ -278,10 +286,10 @@ struct WorkoutView: View {
         VStack(alignment:.leading,spacing:10) {
             if ex.gear.weighted { Text("Weight · \(ex.gear.hint)").font(.footnote.weight(.medium)).foregroundStyle(Color.muted) }
             HStack {
-                Text(current.target.finisher ? "Round" : "Set").frame(width:48)
+                Text(current.target.finisher ? "Round" : "Set").lineLimit(1).minimumScaleFactor(0.5).frame(width:48)
                 if ex.gear.weighted { Text(studio.data.unit.rawValue.uppercased()).frame(maxWidth:.infinity) }
                 Text(ex.unit.capitalized).frame(maxWidth:.infinity)
-                Text("Done").frame(width:45)
+                Text("Done").lineLimit(1).minimumScaleFactor(0.5).frame(width:45)
             }.font(.caption.bold()).foregroundStyle(Color.muted)
             ForEach(current.sets.indices,id:\.self) { i in
                 let set = current.sets[i]
@@ -292,14 +300,14 @@ struct WorkoutView: View {
                         NumberEntry(initial:set.kg.map(studio.data.unit.display) ?? "",decimal:true,label:"Weight, set \(i+1)",input:$input) { text in
                             let weight = studio.data.unit.parse(text)
                             session.entries[session.index].applyLoad(weight,at:i)
-                            if weight == nil { session.entries[session.index].sets[i].done = false }
+                            session.entries[session.index].recheck(i,valid:weight != nil,unchecked:&unchecked)
                         }.accessibilityIdentifier("weight-\(i)")
                     }
                     NumberEntry(initial:set.count > 0 ? "\(set.count)" : "",decimal:false,label:"\(ex.measure.rawValue.capitalized), set \(i+1)",input:$input) { text in
                         let value = Int(text) ?? 0
                         let n = (1...9999).contains(value) ? value : 0
                         session.entries[session.index].sets[i].count = n
-                        if n == 0 { session.entries[session.index].sets[i].done = false }
+                        session.entries[session.index].recheck(i,valid:n > 0,unchecked:&unchecked)
                     }.accessibilityIdentifier("count-\(i)")
                     Button {
                         mark(i)
@@ -441,7 +449,7 @@ struct RestBar: View {
             let seconds = session.remaining(at:context.date)
             HStack(spacing:6) {
                 Text(seconds == 0 ? "Rest complete" : durationText(seconds)).font(.headline).monospacedDigit()
-                    .accessibilityLabel("Rest " + durationText(seconds))
+                    .accessibilityLabel(seconds == 0 ? "Rest complete" : "Rest " + durationText(seconds))
                 Spacer(minLength:0)
                 if seconds > 0 {
                     Button("−15") { session.adjustRest(-15) }.frame(minWidth:40,minHeight:44).accessibilityLabel("Subtract 15 seconds")
