@@ -9,7 +9,13 @@ func checkSaves() throws {
     precondition(data.log[0].entries[0].last?.kg == 12.5 && data.log[0].note == "Felt good" && data.draft?.pausedRest == 42)
     precondition(data.unit == .lb && data.seeds == ["goblet":10] && data.increment == 2 && data.barIncrement == 5 && !data.autoRest)
     // Every property must be read back, so a new one has to be added to init(from:).
-    precondition(Mirror(reflecting:data).children.count == 9)
+    precondition(Mirror(reflecting:data).children.count == 11)
+    precondition(data.kgBar == .kg && data.lbBar == .lb)
+    let latest = try JSONDecoder().decode(TrainingData.self,from:Data(contentsOf:file.deletingLastPathComponent().appendingPathComponent("1.5.0.json")))
+    precondition(latest.canRestore && latest.log == data.log && latest.bar == latest.lbBar)
+    precondition(latest.kgBar == BarSetup(weight:15,plates:[20,10,5]) && latest.lbBar == BarSetup(weight:35,plates:[45,25,10,5,2.5,1.25]))
+    let copy = try JSONDecoder().decode(TrainingData.self,from:JSONEncoder().encode(latest))
+    precondition(copy == latest)
 
     let json = try JSONSerialization.jsonObject(with:old) as! [String:Any]
     func open(without keys:String...) throws -> TrainingData {
@@ -20,6 +26,95 @@ func checkSaves() throws {
     precondition(missing.unit == .kg && missing.increment == 1 && missing.barIncrement == 2.5 && missing.autoRest && missing.draft == nil)
     // A file without training records is not a Relevé save.
     precondition((try? open(without:"log")) == nil && (try? open(without:"routines")) == nil)
+}
+
+func checkPlates() {
+    func load(_ weight: Double,_ setup: BarSetup = .kg) -> BarLoad? { BarLoad(weight,bar:setup.weight,plates:setup.plates) }
+    precondition(load(72.5)?.side == [25,1.25] && load(72.5)?.exact == true && load(72.5)?.total == 72.5)
+    precondition(load(72.5,BarSetup(weight:20,plates:[1.25,5,20]))?.text == "Each side: 20 + 5 + 1.25")
+    precondition(load(20)?.text == "Just the bar" && load(20)?.exact == true)
+    precondition(load(19.99) == nil && load(0) == nil && load(-5) == nil && load(.nan) == nil && load(.infinity) == nil)
+    precondition(load(43.3)?.total == 42.5 && load(43.3)?.exact == false && load(43.3)?.side == [10,1.25])
+    precondition(load(21)?.total == 20 && load(21)?.side == [] && load(21)?.exact == false)
+    precondition(load(60,BarSetup(weight:20,plates:[]))?.total == 20)
+    // Taking the largest plate first would miss these.
+    precondition(BarLoad(80,bar:20,plates:[25,15])?.side == [15,15])
+    precondition(BarLoad(80,bar:20,plates:[25,10,1.25])?.side == [10,10,10])
+    precondition(BarLoad(76,bar:20,plates:[25,15])?.total == 70)
+    precondition(load(220)?.text == "Each side: 4 × 25" && load(120)?.text == "Each side: 25 + 25")
+    precondition(load(140,BarSetup(weight:20,plates:[15,5]))?.text == "Each side: 4 × 15")
+    precondition(BarLoad(60,bar:20,plates:[0,-5,.nan,.infinity,20,20])?.side == [20])
+    // Compare every small weight with a plain search.
+    for plates in [[1.0,3,4],[2,5,7.5],[1.25,2,15],[0.25,0.5,10,25]] {
+        for quarter in 0...160 {
+            let side = Double(quarter) / 4
+            var made: Set<Double> = [0], count = 0, reached: [Double:Int] = [0:0]
+            while !made.isEmpty {
+                count += 1
+                made = Set(made.flatMap { sum in plates.map { sum + $0 } }.filter { $0 <= side && reached[$0] == nil })
+                for sum in made { reached[sum] = count }
+            }
+            let best = reached.keys.max()!, found = BarLoad(20 + side * 2,bar:20,plates:plates)!
+            precondition(found.total == 20 + best * 2 && found.exact == (best == side))
+            precondition(found.side.count == reached[best] && found.side.reduce(0,+) == best && found.side == found.side.sorted(by:>))
+        }
+    }
+    // Pounds are stored in kilograms. The conversion must not stop a weight from being made.
+    for n in 0...864 {
+        let pounds = 45 + 2.5 * Double(n)
+        let saved = Mass.lb.parse(pounds.tidy)!
+        let found = load(saved * Mass.lb.factor,.lb)!
+        precondition(found.exact == (n % 2 == 0) && found.total == pounds - (n % 2 == 0 ? 0 : 2.5))
+    }
+    // The largest weights, with the finest plates a save may hold.
+    let started = Date.now
+    let fine = BarSetup(weight:20,plates:(1...30).map { Double($0) / 4 })
+    precondition(fine.valid && load(2205)?.total == 2205 && load(2205,.lb)?.exact == true && load(2205 * Mass.lb.factor,fine) != nil)
+    precondition(Date.now.timeIntervalSince(started) < 2)
+
+    var data = TrainingData()
+    precondition(data.exercise("rdl").gear == .bar && data.exercise("goblet").gear == .one)
+    var entry = data.begin(Routine(name:"Bar",moves:[Move("rdl",3,8)])).entries[0]
+    precondition(data.plates(for:entry) == nil)
+    entry.applyLoad(62.5,at:0)
+    precondition(data.plates(for:entry) == "Each side: 20 + 1.25")
+    entry.sets[0].done = true
+    entry.applyLoad(43.3,at:1)
+    precondition(data.plates(for:entry) == "Set 2 · Closest: 42.5 kg · Each side: 10 + 1.25")
+    entry.target.finisher = true
+    entry.sets = Array(repeating:LoggedSet(kg:15,count:8),count:3)
+    precondition(data.plates(for:entry) == "Lighter than your 20 kg bar")
+    entry.sets[0].kg = 21
+    precondition(data.plates(for:entry) == "Round 1 · Closest: 20 kg · Just the bar")
+    for i in entry.sets.indices { entry.sets[i].done = true }
+    precondition(data.plates(for:entry) == nil)
+    entry.sets = [LoggedSet(kg:Mass.lb.parse("135"),count:8)]
+    data.unit = .lb
+    precondition(data.plates(for:entry) == "Each side: 45")
+    // Each unit keeps its own bar and plates.
+    data.bar.weight = 35
+    data.bar.set(45,owned:false)
+    precondition(data.lbBar == BarSetup(weight:35,plates:[35,25,10,5,2.5]) && data.kgBar == .kg && data.canRestore)
+    precondition(data.plates(for:entry) == "Each side: 25 + 25")
+    data.bar.set(45,owned:true)
+    data.bar.set(45,owned:true)
+    precondition(data.bar.plates == BarSetup.lb.plates)
+    let dumbbell = data.begin(Routine(name:"Squat",moves:[Move("goblet",3,8)]))
+    var held = dumbbell.entries[0]
+    held.applyLoad(60,at:0)
+    precondition(data.plates(for:held) == nil)
+    for unit in Mass.allCases {
+        precondition(BarSetup(weight:BarSetup.bars(unit)[0],plates:BarSetup.sizes(unit)).valid)
+        let usual = unit == .kg ? BarSetup.kg : .lb
+        precondition(BarSetup.bars(unit).contains(usual.weight) && Set(BarSetup.sizes(unit)).isSuperset(of:usual.plates))
+    }
+    for bad in [BarSetup(weight:0,plates:[20]),BarSetup(weight:500,plates:[]),BarSetup(weight:20,plates:[20,20]),BarSetup(weight:20,plates:[-5]),BarSetup(weight:20,plates:[0.01])] {
+        var broken = data
+        broken.kgBar = bad
+        precondition(!broken.canRestore)
+    }
+    data.bar.plates = []
+    precondition(data.canRestore)
 }
 
 @main enum LogicTests {
@@ -156,6 +251,7 @@ func checkSaves() throws {
         data.save(holds)
         precondition(data.best("side")?.set.count == 20)
         try checkSaves()
-        print("Passed routine, circuit, load, history, unit, persistence, older save, streak and personal best checks.")
+        checkPlates()
+        print("Passed routine, circuit, load, history, unit, persistence, older save, streak, personal best and plate checks.")
     }
 }

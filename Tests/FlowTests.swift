@@ -69,6 +69,34 @@ import XCTest
         shot("NextWorkout")
     }
 
+    func testPlates() {
+        launch()
+        tap(app.buttons["Switch routine"])
+        tap(app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Strength & Stability,")).firstMatch)
+        tap(app.buttons["startWorkout"])
+        tap(app.buttons["workoutList"])
+        tap(app.buttons["jump-rdl"])
+        XCTAssertTrue(app.buttons["jump-rdl"].waitForNonExistence(timeout:6))
+        XCTAssertFalse(app.staticTexts["plates"].exists)
+        let weight = app.textFields["weight-0"]
+        tap(weight)
+        weight.typeText("62.5")
+        if app.buttons["Done"].isHittable { app.buttons["Done"].tap() }
+        XCTAssertTrue(app.staticTexts["Each side: 20 + 1.25"].waitForExistence(timeout:5))
+        shot("Plates")
+        tap(app.buttons["Save for later"])
+        XCTAssertTrue(app.buttons["finishWorkout"].waitForNonExistence(timeout:6))
+        tap(app.buttons["Settings"])
+        tap(app.buttons["barSettings"])
+        tap(app.buttons["barWeight"])
+        tap(app.buttons["15 kg"])
+        shot("BarAndPlates")
+        tap(app.navigationBars["Bar and plates"].buttons.firstMatch)
+        tap(app.buttons["Done"])
+        tap(app.buttons["startWorkout"])
+        XCTAssertTrue(app.staticTexts["Each side: 20 + 2.5 + 1.25"].waitForExistence(timeout:5))
+    }
+
     func testLibraryAndBuilder() {
         launch()
         tap(app.buttons["Library"])

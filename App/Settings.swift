@@ -43,6 +43,7 @@ struct SettingsScreen: View {
                     }
                     step("Dumbbells & other",value:$studio.data.increment)
                     step("Barbell",value:$studio.data.barIncrement)
+                    barLink
                     Text("Choose the smallest available increase. With two dumbbells, enter the weight of one. For a barbell, include the bar. Switching units converts existing values.").font(.footnote).foregroundStyle(Color.muted)
                 }.warmRows(scheme)
                 Section("Workout") {
@@ -87,6 +88,12 @@ struct SettingsScreen: View {
         }.sheetTheme()
     }
 
+    private var barLink: some View {
+        let chosen = studio.data.bar.weight.tidy + " " + studio.data.unit.rawValue + " bar"
+        return NavigationLink { BarScreen() } label: { LabeledContent("Bar and plates",value:chosen) }
+            .accessibilityIdentifier("barSettings")
+    }
+
     func step(_ title:String,value:Binding<Double>) -> some View {
         let unit = studio.data.unit
         return Picker(title,selection:value) {
@@ -95,5 +102,43 @@ struct SettingsScreen: View {
                 Text("\(n.tidy) \(unit.rawValue)").tag(n/unit.factor)
             }
         }
+    }
+}
+
+struct BarScreen: View {
+    @Environment(\.colorScheme) var scheme
+    @Environment(Studio.self) var studio
+    private var unit: Mass { studio.data.unit }
+    private var bars: [Double] {
+        let choices = BarSetup.bars(unit), chosen = studio.data.bar.weight
+        return choices.contains(chosen) ? choices : (choices + [chosen]).sorted()
+    }
+    private var sizes: [Double] {
+        Set(BarSetup.sizes(unit) + studio.data.bar.plates).sorted(by:>)
+    }
+    var body: some View {
+        @Bindable var studio = studio
+        Form {
+            Section {
+                Picker("Bar weight",selection:$studio.data.bar.weight) {
+                    ForEach(bars,id:\.self) { Text(label($0)).tag($0) }
+                }.accessibilityIdentifier("barWeight")
+            } footer: {
+                Text("While you train with a barbell, Relevé shows which plates to put on each side.")
+            }.warmRows(scheme)
+            Section {
+                ForEach(sizes,id:\.self) { plate in
+                    Toggle(label(plate),isOn:owned(plate))
+                }
+            } header: { Text("Your plates") } footer: {
+                Text("Turn on the sizes you have. Relevé assumes there are enough pairs of each. Kilograms and pounds keep separate bars and plates.")
+            }.warmRows(scheme)
+        }.scrollContentBackground(.hidden).background(Color.paper)
+        .navigationTitle("Bar and plates").navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func label(_ weight:Double) -> String { "\(weight.tidy) \(unit.rawValue)" }
+    private func owned(_ plate:Double) -> Binding<Bool> {
+        Binding(get:{ studio.data.bar.plates.contains(plate) },set:{ studio.data.bar.set(plate,owned:$0) })
     }
 }
