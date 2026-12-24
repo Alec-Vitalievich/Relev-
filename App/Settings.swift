@@ -71,8 +71,7 @@ struct SettingsScreen: View {
             }
             .alert("Replace local data?",isPresented:Binding(get:{incoming != nil},set:{if !$0 { incoming = nil }}),presenting:incoming) { data in
                 Button("Replace",role:.destructive) {
-                    studio.data = data
-                    studio.alarm.set(data.draft?.restEnd)
+                    do { try studio.restore(data) } catch { message = error.localizedDescription }
                 }
                 Button("Cancel",role:.cancel) {}
             } message: { data in Text("The backup contains \(data.log.count) workouts and \(data.routines.count) routines. It will replace your local log, settings and unfinished session.") }

@@ -44,7 +44,7 @@ enum SectionTab: String, CaseIterable {
             }
         } catch {
             writable = false
-            errorText = "Couldn’t read the saved log. Saving is disabled to protect your file. \(error.localizedDescription)"
+            errorText = "Couldn’t read the saved log. Saving is disabled to protect your file. If you have a backup, import it in Settings. \(error.localizedDescription)"
         }
     }
 
@@ -55,6 +55,18 @@ enum SectionTab: String, CaseIterable {
         } catch {
             errorText = "Couldn’t save to this device. \(error.localizedDescription)"
         }
+    }
+    func restore(_ backup: TrainingData) throws {
+        if !writable {
+            // Keep the log that couldn’t be read, and start a new one from the backup.
+            if FileManager.default.fileExists(atPath: file.path) {
+                let kept = "Releve unreadable \(Int(Date.now.timeIntervalSince1970)).json"
+                try FileManager.default.moveItem(at: file, to: URL.applicationSupportDirectory.appending(path: kept))
+            }
+            writable = true
+        }
+        data = backup
+        alarm.set(backup.draft?.restEnd)
     }
     func openCalendar(_ date: Date) {
         selectedDate = date

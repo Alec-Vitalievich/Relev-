@@ -97,12 +97,17 @@ struct CalendarScreen: View {
         return VStack(alignment:.leading,spacing:14) {
             Text(date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())).font(.display(23))
             ForEach(done) { w in
+                let bests = studio.data.newBests(in:w).count
                 Button { detail = w } label: {
                     HStack(spacing:14) {
                         Image(systemName:"checkmark.circle.fill").font(.title).foregroundStyle(Color.berry)
                         VStack(alignment:.leading,spacing:5) {
                             Text(w.routine.name).font(.headline)
-                            Text("\(w.count) sets logged").font(.subheadline).foregroundStyle(Color.muted)
+                            Text(w.count == 1 ? "1 set logged" : "\(w.count) sets logged").font(.subheadline).foregroundStyle(Color.muted)
+                            if bests > 0 {
+                                Label(bests == 1 ? "New best" : "\(bests) new bests",systemImage:"star.fill")
+                                    .font(.caption.bold()).foregroundStyle(Color.berry)
+                            }
                         }.multilineTextAlignment(.leading)
                         Spacer()
                         Image(systemName:"chevron.right").font(.footnote)
@@ -140,6 +145,7 @@ struct WorkoutDetails: View {
     let workout: Workout
     @State private var confirm = false
     var body: some View {
+        let bests = studio.data.newBests(in:workout)
         NavigationStack {
             List {
                 Section {
@@ -159,7 +165,10 @@ struct WorkoutDetails: View {
                             }
                         }
                         Spacer()
-                        Text(e.effort.rawValue).font(.caption.bold()).foregroundStyle(Color.berry)
+                        VStack(alignment:.trailing,spacing:6) {
+                            Text(e.effort.rawValue)
+                            if bests.contains(e.id) { Label("Best",systemImage:"star.fill") }
+                        }.font(.caption.bold()).foregroundStyle(Color.berry)
                     }
                 }
                 Button("Delete workout",role:.destructive) { confirm = true }

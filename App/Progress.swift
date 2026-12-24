@@ -96,7 +96,7 @@ struct ProgressScreen: View {
     }
     func stat(_ icon: String, _ value: Int, _ title: String) -> some View {
         VStack(spacing:6) {
-            Image(systemName:icon).foregroundStyle(Color.rose)
+            Image(systemName:icon).foregroundStyle(Color.rose).frame(height:22)
             Text("\(value)").font(.display(27))
             Text(title).font(.caption).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.75)
         }.frame(maxWidth:.infinity)
@@ -123,6 +123,14 @@ struct ProgressScreen: View {
                     Text("Last set").font(.caption.bold()).foregroundStyle(Color.muted)
                     Text((last.kg.map { data.unit.label($0) + " × " } ?? "") + "\(last.count) \(movement.unit)").font(.subheadline.bold())
                 }
+            }
+            if let best = data.best(movement.id) {
+                HStack {
+                    Text("Best set").font(.caption.bold()).foregroundStyle(Color.muted)
+                    Text(data.setLabel(best.set,movement)).font(.subheadline.bold())
+                    Spacer(minLength:0)
+                    Text(best.date.formatted(date:.abbreviated,time:.omitted)).font(.caption).foregroundStyle(Color.muted)
+                }.accessibilityElement(children:.combine).accessibilityIdentifier("bestSet")
             }
             Chart(series.indices,id:\.self) { n in
                 let item = series[n]

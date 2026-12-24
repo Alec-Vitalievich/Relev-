@@ -54,6 +54,7 @@ import XCTest
         tap(app.buttons["Done"])
         tap(app.buttons["Progress"])
         XCTAssertTrue(app.staticTexts["Weekly weight plan"].waitForExistence(timeout:5))
+        XCTAssertTrue(app.descendants(matching:.any)["bestSet"].firstMatch.waitForExistence(timeout:5))
         shot("Progress")
         tap(app.buttons["Today"])
         // The home screen automatically selects the next uncompleted training day.

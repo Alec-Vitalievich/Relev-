@@ -32,7 +32,7 @@ For your own iPhone or iPad, connect it to the Mac and select it as the run dest
 2. **Start workout** opens the warm-up. For a timed exercise you can run a countdown. A side-specific timer covers one side. Complete both sides before checking the set. The arrows and the exercise list let you skip or revisit an exercise.
 3. For a new lift, enter a comfortable starting weight. Relevé fills the remaining untouched sets. Enter the actual load and reps for each set. Check the circle or tap **Log set** when you finish. Only checked sets count. Use **Easy**, **Steady** or **Hard** to record how the exercise felt.
 4. The down arrow saves your place. **Finish → Save workout** saves even a partial session to **Calendar**. Select a saved workout to review, correct or delete it. Select an earlier date and tap **Log a workout** to backfill a session.
-5. **Progress** shows the last-set chart, weekly streak, total workout count and upcoming targets by routine. Tap a movement for details and earlier sets.
+5. **Progress** shows the last-set chart, weekly streak, total workout count and upcoming targets by routine. Tap a movement for details and earlier sets. A star marks a new personal best: more weight than any earlier session, or more reps at the same weight.
 
 ## Supersets, breaks and screen time
 
