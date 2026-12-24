@@ -14,6 +14,16 @@
       "localizedDescription": "Follow three days of ballet conditioning or build your own gym routine. Log each set and see which weight to try next. Your first weight is yours to choose. You can change the suggested targets at any time.",
       "versions": [
         {
+          "version": "1.5.0",
+          "buildVersion": "6",
+          "size": 10669397,
+          "sha256": "edce6da3b94ab054a79f8be576d975aca78b3b8efc81ed92ba263786d14db299",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Alec-Vitalievich/Relev-/releases/download/v1.5.0/Releve.ipa",
+          "date": "2026-12-24T15:36:16Z",
+          "localizedDescription": "See which plates to put on each side of the bar"
+        },
+        {
           "version": "1.4.0",
           "buildVersion": "5",
           "size": 10640155,
