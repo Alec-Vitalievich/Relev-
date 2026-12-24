@@ -103,7 +103,7 @@ struct CalendarScreen: View {
                         Image(systemName:"checkmark.circle.fill").font(.title).foregroundStyle(Color.berry)
                         VStack(alignment:.leading,spacing:5) {
                             Text(w.routine.name).font(.headline)
-                            Text("\(w.count) sets logged").font(.subheadline).foregroundStyle(Color.muted)
+                            Text(w.count == 1 ? "1 set logged" : "\(w.count) sets logged").font(.subheadline).foregroundStyle(Color.muted)
                             if bests > 0 {
                                 Label(bests == 1 ? "New best" : "\(bests) new bests",systemImage:"star.fill")
                                     .font(.caption.bold()).foregroundStyle(Color.berry)
