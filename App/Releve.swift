@@ -21,6 +21,7 @@ enum SectionTab: String, CaseIterable {
     var errorText: String?
     var data = TrainingData() { didSet { persist() } }
     let file: URL
+    let alarm = Alarm()
     private var writable = true
 
     init() {
@@ -39,6 +40,7 @@ enum SectionTab: String, CaseIterable {
             #endif
             if FileManager.default.fileExists(atPath: file.path) {
                 data = try JSONDecoder().decode(TrainingData.self, from: Data(contentsOf: file))
+                alarm.set(data.draft?.restEnd)
             }
         } catch {
             writable = false

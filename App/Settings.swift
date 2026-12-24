@@ -18,6 +18,7 @@ struct SettingsScreen: View {
     @Environment(Studio.self) var studio
     @Environment(\.dismiss) var dismiss
     @AppStorage("keepAwake") private var keepAwake = true
+    @AppStorage(Alarm.setting) private var alerts = true
     @State private var backup = false
     @State private var restore = false
     @State private var message: String?
@@ -40,6 +41,8 @@ struct SettingsScreen: View {
                     Toggle("Keep screen awake", isOn:$keepAwake)
                     Text("Prevents Auto-Lock while Relevé is active. Turn off to save battery.").font(.footnote).foregroundStyle(Color.muted)
                     Toggle("Start rest timer automatically",isOn:$studio.data.autoRest)
+                    Toggle("Alert when a timer ends",isOn:$alerts)
+                    Text("Plays a sound or vibrates while Relevé is open. Allow notifications for Relevé in the Settings app to hear it when your device is locked.").font(.footnote).foregroundStyle(Color.muted)
                     Button("How streaks and weight targets work") { help = true }
                 }
                 Section("Your data") {
@@ -50,6 +53,7 @@ struct SettingsScreen: View {
             }.scrollContentBackground(.hidden).background(Color.paper)
             .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
+            .onChange(of:alerts) { _,_ in studio.alarm.set(studio.data.draft?.restEnd) }
             .sheet(isPresented:$help) { AboutProgress() }
             .fileExporter(isPresented:$backup,document:TrainingBackup(data:studio.data),contentType:.json,defaultFilename:"Releve backup") { r in
                 if case .failure(let error) = r { message = error.localizedDescription }
@@ -66,7 +70,10 @@ struct SettingsScreen: View {
                 } catch { message = "Couldn’t open a valid Relevé backup. \(error.localizedDescription)" }
             }
             .alert("Replace local data?",isPresented:Binding(get:{incoming != nil},set:{if !$0 { incoming = nil }}),presenting:incoming) { data in
-                Button("Replace",role:.destructive) { studio.data = data }
+                Button("Replace",role:.destructive) {
+                    studio.data = data
+                    studio.alarm.set(data.draft?.restEnd)
+                }
                 Button("Cancel",role:.cancel) {}
             } message: { data in Text("The backup contains \(data.log.count) workouts and \(data.routines.count) routines. It will replace your local log, settings and unfinished session.") }
             .alert("Backup",isPresented:Binding(get:{message != nil},set:{ if !$0 { message = nil } })) { Button("OK") {} } message: { Text(message ?? "") }

@@ -396,6 +396,31 @@ struct TrainingData: Codable, Equatable {
 }
 
 extension TrainingData {
+    // Saves from older versions don’t have newer settings, so those fall back to their defaults.
+    // Add every new property here. Make new properties in the nested types optional.
+    init(from decoder: Decoder) throws {
+        self.init()
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        routines = try c.decode([Routine].self, forKey: .routines)
+        extra = try c.decode([Exercise].self, forKey: .extra)
+        log = try c.decode([Workout].self, forKey: .log)
+        draft = try c.decodeIfPresent(Workout.self, forKey: .draft)
+        try c.read(.unit, into: &unit)
+        try c.read(.seeds, into: &seeds)
+        try c.read(.increment, into: &increment)
+        try c.read(.barIncrement, into: &barIncrement)
+        try c.read(.autoRest, into: &autoRest)
+    }
+}
+
+extension KeyedDecodingContainer {
+    /// Leaves the default in place when an older save doesn’t have the key.
+    func read<T: Decodable>(_ key: Key, into value: inout T) throws {
+        if let saved = try decodeIfPresent(T.self, forKey: key) { value = saved }
+    }
+}
+
+extension TrainingData {
     // Validate references and array bounds before installing an imported log.
     var canRestore: Bool {
         let ids = Set(library.map(\.id))
