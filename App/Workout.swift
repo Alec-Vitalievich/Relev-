@@ -202,7 +202,8 @@ struct WorkoutView: View {
             Button("Discard",role:.destructive) { closed = true; studio.data.draft = nil; dismiss() }
             Button("Cancel",role:.cancel) {}
         } message: { Text("This removes this unfinished session and its checked sets.") }
-        .confirmationDialog("Save \(session.count) of \(session.total) sets?",isPresented:$review,titleVisibility:.visible) {
+        // An alert, as an action sheet lets the pink button behind it show through its text.
+        .alert("Save \(session.count) of \(session.total) sets?",isPresented:$review) {
             Button("Save workout") {
                 closed = true
                 studio.data.save(session)
