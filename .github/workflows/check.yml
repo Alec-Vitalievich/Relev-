@@ -1,34 +1,34 @@
-name: Check changes
+name: Diagnose calendar test
 on:
-  pull_request:
+  push:
+    branches: [claude/diagnose-calendar-test]
 permissions:
   contents: read
-concurrency:
-  group: check-${{ github.ref }}
-  cancel-in-progress: true
 jobs:
-  build:
+  diagnose:
     runs-on: macos-26
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [claude/diagnose-calendar-test, main]
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Test and build unsigned IPA
-        run: |
-          set -eo pipefail
-          export DEVELOPER_DIR="$(find /Applications -maxdepth 1 -name 'Xcode_[0-9]*.app' | grep -E '/Xcode_[0-9.]+[.]app$' | sort -V | tail -1)/Contents/Developer"
-          xcodebuild -version
-          swiftc App/Domain.swift App/Catalog.swift Tests/LogicTests.swift -o "$RUNNER_TEMP/checks"
-          "$RUNNER_TEMP/checks"
-          python3 release.py build
-      - name: Use the app in an iPhone simulator
-        run: |
-          set -eo pipefail
+          ref: ${{ matrix.ref }}
+      - run: |
+          set -o pipefail
+          python3 - <<'P'
+          f='Tests/FlowTests.swift'; s=open(f).read()
+          a='        XCTAssertTrue(app.staticTexts["12.5 kg × 8 reps"].waitForExistence(timeout:5))\n        tap(app.buttons["Done"])'
+          assert a in s
+          s=s.replace(a,'        let found = app.staticTexts["12.5 kg × 8 reps"].waitForExistence(timeout:5)\n        shot("Details")\n        XCTAssertTrue(found, app.debugDescription)\n        tap(app.buttons["Done"])')
+          open(f,'w').write(s)
+          P
           device="$(xcrun simctl list devices available | grep -E '^ +iPhone' | tail -1 | grep -oE '[0-9A-F-]{36}')"
-          xcodebuild test -project Releve.xcodeproj -scheme Releve -destination "id=$device" CODE_SIGNING_ALLOWED=NO -resultBundlePath "$RUNNER_TEMP/screens.xcresult" | grep -E 'error:|Test Case|Executed|\*\*'
-      - uses: actions/upload-artifact@v4
-        if: failure()
-        with:
-          name: screens
-          path: ${{ runner.temp }}/screens.xcresult
+          xcodebuild test -project Releve.xcodeproj -scheme Releve -destination "id=$device" -only-testing:FlowTests/FlowTests/testLogAndResume CODE_SIGNING_ALLOWED=NO -resultBundlePath "$RUNNER_TEMP/r.xcresult" > "$RUNNER_TEMP/log" 2>&1 || true
+          grep -vE '^ +(cd|/Applications|export|builtin)' "$RUNNER_TEMP/log" | tail -250
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/r.xcresult" --output-path "$RUNNER_TEMP/a"
+          cd "$RUNNER_TEMP/a"; cat manifest.json
+          for f in *.png *.jpg *.heic; do [ -f "$f" ] || continue; sips -s format jpeg -s formatOptions 60 -Z 700 "$f" --out s.jpg >/dev/null; echo "IMG $f $(base64 -i s.jpg | tr -d '\n')"; done
