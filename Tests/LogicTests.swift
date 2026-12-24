@@ -1,5 +1,27 @@
 import Foundation
 
+/// Opens a save written by Relevé 1.1.0. Add a file for each release that changes the saved data.
+func checkSaves() throws {
+    let file = URL(fileURLWithPath:#filePath).deletingLastPathComponent().appendingPathComponent("Saves/1.1.0.json")
+    let old = try Data(contentsOf:file)
+    let data = try JSONDecoder().decode(TrainingData.self,from:old)
+    precondition(data.canRestore && data.routines[0].name == "Mat work" && data.extra.count == 1)
+    precondition(data.log[0].entries[0].last?.kg == 12.5 && data.log[0].note == "Felt good" && data.draft?.pausedRest == 42)
+    precondition(data.unit == .lb && data.seeds == ["goblet":10] && data.increment == 2 && data.barIncrement == 5 && !data.autoRest)
+    // Every property must be read back, so a new one has to be added to init(from:).
+    precondition(Mirror(reflecting:data).children.count == 9)
+
+    let json = try JSONSerialization.jsonObject(with:old) as! [String:Any]
+    func open(without keys:String...) throws -> TrainingData {
+        try JSONDecoder().decode(TrainingData.self,from:JSONSerialization.data(withJSONObject:json.filter { !keys.contains($0.key) }))
+    }
+    let missing = try open(without:"unit","seeds","increment","barIncrement","autoRest","draft")
+    precondition(missing.log == data.log && missing.routines == data.routines)
+    precondition(missing.unit == .kg && missing.increment == 1 && missing.barIncrement == 2.5 && missing.autoRest && missing.draft == nil)
+    // A file without training records is not a Relevé save.
+    precondition((try? open(without:"log")) == nil && (try? open(without:"routines")) == nil)
+}
+
 @main enum LogicTests {
     static func main() throws {
         let now = Date.now, monday = Day.monday(now)
@@ -116,6 +138,7 @@ import Foundation
         data.save(lifted(0,9))
         precondition(data.streak(now) == 3 && data.weekly(now).count == 1)
         precondition(data.streak(Day.plus(14,now)) == 0)
-        print("Passed routine, circuit, load, history, unit, persistence and streak checks.")
+        try checkSaves()
+        print("Passed routine, circuit, load, history, unit, persistence, older save and streak checks.")
     }
 }
