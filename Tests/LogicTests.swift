@@ -138,7 +138,24 @@ func checkSaves() throws {
         data.save(lifted(0,9))
         precondition(data.streak(now) == 3 && data.weekly(now).count == 1)
         precondition(data.streak(Day.plus(14,now)) == 0)
+        data = TrainingData()
+        data.save(lifted(20,8))
+        precondition(data.newBests(in:data.log[0]).isEmpty && data.best("goblet")?.set.count == 8)
+        data.save(lifted(15,10))
+        data.save(lifted(10,6,22.5))
+        data.save(lifted(5,12))
+        data.save(lifted(2,6,22.5))
+        // Newest first: a tie and lighter sets aren’t bests. More weight or more reps is.
+        precondition(data.log.map { data.newBests(in:$0).count } == [0,0,1,1,0])
+        precondition(data.best("goblet")!.set.kg == 22.5 && data.best("goblet")!.date == data.log[2].date)
+        precondition(data.setLabel(data.best("goblet")!.set,data.exercise("goblet")) == "22.5 kg × 6 reps")
+        precondition(data.best("goblet",before:Day.plus(-12,now))?.set.count == 10 && data.best("side") == nil)
+        var unchecked = lifted(1,20,60)
+        for i in unchecked.entries[0].sets.indices { unchecked.entries[0].sets[i].done = false }
+        precondition(data.newBests(in:unchecked).isEmpty)
+        data.save(holds)
+        precondition(data.best("side")?.set.count == 20)
         try checkSaves()
-        print("Passed routine, circuit, load, history, unit, persistence, older save and streak checks.")
+        print("Passed routine, circuit, load, history, unit, persistence, older save, streak and personal best checks.")
     }
 }

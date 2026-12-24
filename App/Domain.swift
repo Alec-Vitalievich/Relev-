@@ -182,6 +182,12 @@ struct LoggedSet: Codable, Equatable {
     var kg: Double?
     var count: Int
     var done = false
+
+    /// More weight wins. At the same weight, more reps or a longer hold wins.
+    func beats(_ other: LoggedSet) -> Bool {
+        let gain = (kg ?? 0) - (other.kg ?? 0)
+        return abs(gain) < 0.001 ? count > other.count : gain > 0
+    }
 }
 
 struct Entry: Codable, Equatable, Identifiable {
@@ -200,6 +206,8 @@ struct Entry: Codable, Equatable, Identifiable {
         finished && uniform && effort == .easy && completed.count >= move.sets &&
         completed.allSatisfy { $0.count >= move.high }
     }
+
+    var best: LoggedSet? { completed.max { $1.beats($0) } }
 
     mutating func applyLoad(_ weight: Double?, at set: Int) {
         let old = sets[set].kg
@@ -330,6 +338,26 @@ struct TrainingData: Codable, Equatable {
                   let e = w.entries.first(where: { $0.id == id }), e.last != nil else { return nil }
             return (w.date, e)
         }
+    }
+    func setLabel(_ set: LoggedSet, _ exercise: Exercise) -> String {
+        (set.kg.map { unit.label($0) + " × " } ?? "") + "\(set.count) \(exercise.unit)"
+    }
+    func best(_ id: String, before: Date = .distantFuture, excluding: UUID? = nil) -> (date: Date, set: LoggedSet)? {
+        // The log runs from newest to oldest. A tie goes to the day you first reached it.
+        history(id, before: before, excluding: excluding).reversed()
+            .compactMap { record in record.entry.best.map { (date: record.date, set: $0) } }
+            .reduce(nil) { top, next in
+                guard let top else { return next }
+                return next.set.beats(top.set) ? next : top
+            }
+    }
+    /// The exercises in this workout that beat every earlier session. A first session sets the starting point.
+    func newBests(in workout: Workout) -> Set<String> {
+        Set(workout.entries.filter { entry in
+            guard let set = entry.best,
+                  let earlier = best(entry.id, before: workout.date, excluding: workout.id) else { return false }
+            return set.beats(earlier.set)
+        }.map(\.id))
     }
     mutating func save(_ workout: Workout) {
         guard workout.count > 0 else { return }

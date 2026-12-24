@@ -248,6 +248,7 @@ struct WorkoutView: View {
         let data = studio.data
         let plan = data.plan(current.target,before:session.date,excluding:session.id)
         let last = data.history(ex.id,before:session.date,excluding:session.id).first?.entry.last
+        let best = data.best(ex.id,before:session.date,excluding:session.id)?.set
         return VStack(alignment:.leading,spacing:6) {
             HStack {
                 Text(plan.stage).smallLabel()
@@ -259,6 +260,15 @@ struct WorkoutView: View {
             }
             Text(plan.line(ex,data.unit)).font(.headline)
             Text(plan.reason).font(.footnote).foregroundStyle(Color.muted)
+            if let best {
+                if let now = current.best, now.beats(best) {
+                    Label("New best · " + data.setLabel(now,ex),systemImage:"star.fill")
+                        .font(.subheadline.bold()).foregroundStyle(Color.berry).accessibilityIdentifier("newBest")
+                } else {
+                    Label("Best · " + data.setLabel(best,ex),systemImage:"star")
+                        .font(.caption.bold()).foregroundStyle(Color.muted)
+                }
+            }
         }
     }
 

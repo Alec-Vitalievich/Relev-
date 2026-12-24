@@ -124,6 +124,14 @@ struct ProgressScreen: View {
                     Text((last.kg.map { data.unit.label($0) + " × " } ?? "") + "\(last.count) \(movement.unit)").font(.subheadline.bold())
                 }
             }
+            if let best = data.best(movement.id) {
+                HStack {
+                    Text("Best set").font(.caption.bold()).foregroundStyle(Color.muted)
+                    Text(data.setLabel(best.set,movement)).font(.subheadline.bold())
+                    Spacer(minLength:0)
+                    Text(best.date.formatted(date:.abbreviated,time:.omitted)).font(.caption).foregroundStyle(Color.muted)
+                }.accessibilityElement(children:.combine).accessibilityIdentifier("bestSet")
+            }
             Chart(series.indices,id:\.self) { n in
                 let item = series[n]
                 let v = item.entry.last?.kg.map { $0 * data.unit.factor } ?? Double(item.entry.last?.count ?? 0)
