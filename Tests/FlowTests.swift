@@ -124,6 +124,61 @@ import XCTest
         tap(app.buttons["Skip"])
     }
 
+    /// Average screen brightness, from 0 (black) to 1 (white).
+    func brightness() throws -> Double {
+        let image = try XCTUnwrap(XCUIScreen.main.screenshot().image.cgImage)
+        let side = 24
+        let context = try XCTUnwrap(CGContext(data:nil,width:side,height:side,bitsPerComponent:8,bytesPerRow:side,space:CGColorSpaceCreateDeviceGray(),bitmapInfo:CGImageAlphaInfo.none.rawValue))
+        context.interpolationQuality = .high
+        context.draw(image,in:CGRect(x:0,y:0,width:side,height:side))
+        let pixels = try XCTUnwrap(context.data).assumingMemoryBound(to:UInt8.self)
+        return (0..<side*side).reduce(0.0) { $0 + Double(pixels[$1]) } / Double(side*side*255)
+    }
+    func choose(_ appearance: String) {
+        tap(app.buttons["appearancePicker"])
+        tap(app.buttons[appearance])
+    }
+
+    func testDarkAppearance() throws {
+        launch()
+        tap(app.buttons["Settings"])
+        choose("Dark")
+        shot("DarkSettings")
+        // Settings is a sheet, so this also checks that open sheets change.
+        XCTAssertLessThan(try brightness(),0.4)
+        tap(app.buttons["Done"])
+        shot("DarkToday")
+        XCTAssertLessThan(try brightness(),0.45)
+        tap(app.buttons["Switch routine"])
+        tap(app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Strength & Stability,")).firstMatch)
+        tap(app.buttons["startWorkout"])
+        tap(app.buttons["set-0"])
+        shot("DarkWorkout")
+        XCTAssertLessThan(try brightness(),0.45)
+        tap(app.buttons["finishWorkout"])
+        tap(app.buttons["Save workout"])
+        XCTAssertTrue(app.buttons["savedWorkout"].waitForExistence(timeout:6))
+        XCTAssertTrue(app.buttons["finishWorkout"].waitForNonExistence(timeout:6))
+        shot("DarkCalendar")
+        XCTAssertLessThan(try brightness(),0.4)
+        tap(app.buttons["Progress"])
+        XCTAssertTrue(app.staticTexts["Weekly weight plan"].waitForExistence(timeout:5))
+        shot("DarkProgress")
+        XCTAssertLessThan(try brightness(),0.45)
+        tap(app.buttons["Routines"])
+        shot("DarkRoutines")
+        app.terminate()
+        launch(false)
+        shot("DarkAfterRelaunch")
+        XCTAssertLessThan(try brightness(),0.45)
+        tap(app.buttons["Settings"])
+        choose("Light")
+        shot("LightSettings")
+        XCTAssertGreaterThan(try brightness(),0.6)
+        choose("Automatic")
+        tap(app.buttons["Done"])
+    }
+
     func testTablet() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
         XCUIDevice.shared.orientation = .portrait

@@ -15,9 +15,11 @@ struct TrainingBackup: FileDocument {
 
 
 struct SettingsScreen: View {
+    @Environment(\.colorScheme) var scheme
     @Environment(Studio.self) var studio
     @Environment(\.dismiss) var dismiss
     @AppStorage("keepAwake") private var keepAwake = true
+    @AppStorage(Appearance.setting) private var appearance = Appearance.automatic
     @AppStorage(Alarm.setting) private var alerts = true
     @State private var backup = false
     @State private var restore = false
@@ -28,6 +30,12 @@ struct SettingsScreen: View {
         @Bindable var studio = studio
         NavigationStack {
             Form {
+                Section {
+                    Picker("Appearance",selection:$appearance) {
+                        ForEach(Appearance.allCases,id:\.self) { Text($0.rawValue).tag($0) }
+                    }.accessibilityIdentifier("appearancePicker")
+                    Text("Automatic follows your device.").font(.footnote).foregroundStyle(Color.muted)
+                }.warmRows(scheme)
                 Section("Weights") {
                     Picker("Unit",selection:$studio.data.unit) {
                         Text("Kilograms").tag(Mass.kg)
@@ -36,7 +44,7 @@ struct SettingsScreen: View {
                     step("Dumbbells & other",value:$studio.data.increment)
                     step("Barbell",value:$studio.data.barIncrement)
                     Text("Choose the smallest available increase. With two dumbbells, enter the weight of one. For a barbell, include the bar. Switching units converts existing values.").font(.footnote).foregroundStyle(Color.muted)
-                }
+                }.warmRows(scheme)
                 Section("Workout") {
                     Toggle("Keep screen awake", isOn:$keepAwake)
                     Text("Prevents Auto-Lock while Relevé is active. Turn off to save battery.").font(.footnote).foregroundStyle(Color.muted)
@@ -44,12 +52,12 @@ struct SettingsScreen: View {
                     Toggle("Alert when a timer ends",isOn:$alerts)
                     Text("Plays a sound or vibrates while Relevé is open. Allow notifications for Relevé in the Settings app to hear it when your device is locked.").font(.footnote).foregroundStyle(Color.muted)
                     Button("How streaks and weight targets work") { help = true }
-                }
+                }.warmRows(scheme)
                 Section("Your data") {
                     Text("Your routines, sets and notes stay on this device. To move them to another device, export a backup and import it there.").font(.subheadline)
                     Button("Export backup",systemImage:"square.and.arrow.up") { backup = true }
                     Button("Import backup",systemImage:"square.and.arrow.down") { restore = true }
-                }
+                }.warmRows(scheme)
             }.scrollContentBackground(.hidden).background(Color.paper)
             .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }

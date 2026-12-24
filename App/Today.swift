@@ -117,7 +117,7 @@ struct TodayView: View {
                 Text(isDraft ? "In progress" : "\(when)  ·  \(r.label)").font(.tag).textCase(.uppercase).tracking(0.7)
             }
             .foregroundStyle(Color.berry).padding(.horizontal,11).padding(.vertical,7)
-            .background(.white.opacity(0.78), in: Capsule())
+            .background(Color.surface.opacity(0.78), in: Capsule())
             .padding(.bottom, 11)
             Text(r.name)
                 .font(.display(33)).tracking(-0.7)
@@ -127,7 +127,7 @@ struct TodayView: View {
                 Image(systemName:"clock")
                 Text("~\(r.minutes(in:studio.data)) min")
                 Text("·")
-                Text("\(r.moves.count) exercises")
+                Text(counted(r.moves.count,"exercise"))
             }.font(.system(size: 13,weight:.medium)).foregroundStyle(Color.ink.opacity(0.82))
                 .minimumScaleFactor(0.78).lineLimit(1)
             Spacer(minLength: 19)
@@ -149,12 +149,12 @@ struct TodayView: View {
                 Image(r.cover).resizable().scaledToFill()
                     .frame(width:g.size.width,height:g.size.height,alignment:.top)
                     .clipped()
-                    .overlay(LinearGradient(colors: [Color(hex: 0xFFE2E7).opacity(0.95), Color(hex: 0xFFE2E7).opacity(0.78),.clear],startPoint:.leading,endPoint:UnitPoint(x: 0.68,y:0.5)))
+                    .overlay(CoverShade(light:[Color(hex: 0xFFE2E7).opacity(0.95), Color(hex: 0xFFE2E7).opacity(0.78),.clear],end:0.68,dark:Color(hex: 0x3A1D2A)))
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 26))
         .overlay(RoundedRectangle(cornerRadius:26).strokeBorder(Color.rose.opacity(0.09)))
-        .shadow(color: .berry.opacity(0.08),radius:9,y:5)
+        .shadow(color: .berryFill.opacity(0.08),radius:9,y:5)
     }
 
     func exercises(_ r: Routine) -> some View {
@@ -235,7 +235,7 @@ struct WeekStrip: View {
                         }
                         .foregroundStyle(current ? .white : Color.ink)
                         .frame(maxWidth:.infinity,minHeight:66)
-                        .background(current ? Color.berry : (done ? Color.petal : .clear),in:RoundedRectangle(cornerRadius:18))
+                        .background(current ? Color.berryFill : (done ? Color.petal : .clear),in:RoundedRectangle(cornerRadius:18))
                     }.accessibilityLabel("\(d.formatted(date:.complete,time:.omitted)), \(done ? "completed" : planned ? "planned" : "rest")")
                 }
             }

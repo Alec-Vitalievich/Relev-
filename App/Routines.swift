@@ -25,7 +25,7 @@ struct RoutinesView: View {
                                 .background {
                                     GeometryReader { geo in
                                         Image(r.cover).resizable().scaledToFill().frame(width:geo.size.width,height:geo.size.height,alignment:.topTrailing).clipped()
-                                            .overlay(LinearGradient(colors:[Color.petal,Color.petal.opacity(0.9),.clear],startPoint:.leading,endPoint:UnitPoint(x:0.78,y:0.5)))
+                                            .overlay(CoverShade(light:[Color.petal,Color.petal.opacity(0.9),.clear],end:0.78,dark:.petal))
                                     }
                                 }
                             }.accessibilityIdentifier("routine-\(r.name)")
@@ -47,7 +47,7 @@ struct RoutinesView: View {
                                     Button { edit = r } label: { Text("Edit").capsuleButton(solid:false) }
                                 }
                             }.padding(12)
-                        }.background(.white).clipShape(RoundedRectangle(cornerRadius:22)).panel(0,radius:22)
+                        }.background(Color.surface).clipShape(RoundedRectangle(cornerRadius:22)).panel(0,radius:22)
                     }
                 }
                 Button { edit = Routine() } label: {
@@ -73,6 +73,7 @@ struct RoutinesView: View {
 }
 
 struct RoutineChooser: View {
+    @Environment(\.colorScheme) var scheme
     @Environment(Studio.self) var studio
     @Environment(\.dismiss) var dismiss
     var title: String
@@ -85,12 +86,12 @@ struct RoutineChooser: View {
                         Image(r.cover).resizable().scaledToFill().frame(width:62,height:66,alignment:.trailing).clipped().clipShape(RoundedRectangle(cornerRadius:12))
                         VStack(alignment:.leading,spacing:6) {
                             Text(r.name).font(.headline)
-                            Text("\(r.schedule) · \(r.moves.count) exercises").font(.footnote).foregroundStyle(Color.muted)
+                            Text("\(r.schedule) · \(counted(r.moves.count,"exercise"))").font(.footnote).foregroundStyle(Color.muted)
                         }
                         Spacer()
                         Image(systemName:"chevron.right").foregroundStyle(Color.berry)
                     }.contentShape(Rectangle())
-                }.buttonStyle(.plain)
+                }.buttonStyle(.plain).warmRows(scheme)
             }
             .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
             .scrollContentBackground(.hidden).background(Color.paper)
@@ -100,6 +101,7 @@ struct RoutineChooser: View {
 }
 
 struct RoutineEditor: View {
+    @Environment(\.colorScheme) var scheme
     @Environment(Studio.self) var studio
     @Environment(\.dismiss) var dismiss
     @State var routine: Routine
@@ -120,7 +122,7 @@ struct RoutineEditor: View {
                             }.buttonStyle(.plain).accessibilityLabel(cover + " cover")
                         }
                     }
-                }
+                }.warmRows(scheme)
                 Section("Repeat every week") {
                     HStack(spacing:4) {
                         ForEach(0..<7,id:\.self) { i in
@@ -130,11 +132,11 @@ struct RoutineEditor: View {
                             } label: {
                                 Text(Day.labels[i]).font(.system(size:12,weight:.semibold)).minimumScaleFactor(0.72)
                                     .frame(maxWidth:.infinity,minHeight:40).foregroundStyle(chosen ? .white : Color.ink)
-                                    .background(chosen ? Color.berry : Color.blush,in:RoundedRectangle(cornerRadius:12))
+                                    .background(chosen ? Color.berryFill : Color.blush,in:RoundedRectangle(cornerRadius:12))
                             }.buttonStyle(.plain).accessibilityAddTraits(chosen ? .isSelected : [])
                         }
                     }
-                }
+                }.warmRows(scheme)
                 Section {
                     ForEach(routine.moves) { m in
                         Button { selected = m } label: {
@@ -166,8 +168,9 @@ struct RoutineEditor: View {
                 } header: {
                     HStack { Text("Exercises"); Spacer(); EditButton().textCase(nil) }
                 } footer: { Text("Tap an exercise to create a superset, set breaks or swap it. Finishers run in rounds after the main sets.") }
+                .warmRows(scheme)
                 if routine.day != nil {
-                    Button("Restore original exercises") { reset = true }.foregroundStyle(Color.berry)
+                    Button("Restore original exercises") { reset = true }.foregroundStyle(Color.berry).warmRows(scheme)
                 }
             }.scrollContentBackground(.hidden).background(Color.paper).scrollDismissesKeyboard(.immediately)
             .navigationTitle("Routine builder").navigationBarTitleDisplayMode(.inline)
@@ -213,6 +216,7 @@ struct RoutineEditor: View {
 }
 
 struct MoveEditor: View {
+    @Environment(\.colorScheme) var scheme
     @Environment(Studio.self) var studio
     @Environment(\.dismiss) var dismiss
     @State var move: Move
@@ -235,7 +239,7 @@ struct MoveEditor: View {
                         .onChange(of:move.low) { _,n in move.high = max(n,move.high) }
                     Stepper("Maximum   \(move.high) \(ex.unit)",value:$move.high,in:move.low...ex.measure.limit)
                     Toggle("Finisher",isOn:$move.finisher).disabled(grouped)
-                }
+                }.warmRows(scheme)
                 if !move.finisher {
                     Section {
                         if let group = move.superset {
@@ -252,7 +256,7 @@ struct MoveEditor: View {
                         }.accessibilityIdentifier("supersetPicker")
                     } header: { Text("Superset") } footer: {
                         Text("Alternate one set of each exercise per round. Add two or more regular exercises to your routine to pair them.")
-                    }
+                    }.warmRows(scheme)
                 }
                 BreakFields(seconds:$move.rest,transition:$move.transition,grouped:grouped)
                 Section("Swap exercise") {
@@ -260,8 +264,8 @@ struct MoveEditor: View {
                         Button(studio.data.exercise(id).name) { move.id = id }
                     }
                     Button("Choose from library") { swaps = true }
-                }
-                Button("Remove exercise",role:.destructive) { save(nil,nil); dismiss() }
+                }.warmRows(scheme)
+                Button("Remove exercise",role:.destructive) { save(nil,nil); dismiss() }.warmRows(scheme)
             }
             .scrollContentBackground(.hidden).background(Color.paper)
             .navigationTitle("Exercise targets").navigationBarTitleDisplayMode(.inline)
@@ -288,6 +292,7 @@ struct MoveEditor: View {
 }
 
 struct BreakFields: View {
+    @Environment(\.colorScheme) var scheme
     @Binding var seconds: Int
     @Binding var transition: Int?
     let grouped: Bool
@@ -299,7 +304,7 @@ struct BreakFields: View {
             DurationField(title:grouped ? "After each round" : "After each set",seconds:$seconds)
         } header: { Text("Rest timer") } footer: {
             Text(grouped ? "Shared by this superset. Choose 0:00 to go straight to the next exercise." : "Choose 0:00 for no automatic break.")
-        }
+        }.warmRows(scheme)
     }
 }
 

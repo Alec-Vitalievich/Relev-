@@ -28,6 +28,8 @@ extension Double {
     }
 }
 
+func counted(_ n: Int, _ noun: String) -> String { "\(n) \(noun)\(n == 1 ? "" : "s")" }
+
 enum Mass: String, Codable, CaseIterable {
     case kg, lb
     var factor: Double { self == .kg ? 1 : 1 / 0.45359237 }
