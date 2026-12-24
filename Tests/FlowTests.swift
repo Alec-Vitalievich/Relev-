@@ -46,6 +46,8 @@ import XCTest
         tap(app.buttons["finishWorkout"])
         tap(app.buttons["Save workout"])
         XCTAssertTrue(app.buttons["savedWorkout"].waitForExistence(timeout:6))
+        // The calendar can’t open a sheet until the workout has finished sliding away.
+        XCTAssertTrue(app.buttons["finishWorkout"].waitForNonExistence(timeout:6))
         shot("Calendar")
         tap(app.buttons["savedWorkout"])
         XCTAssertTrue(app.staticTexts["12.5 kg × 8 reps"].waitForExistence(timeout:5))
