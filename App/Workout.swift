@@ -59,7 +59,20 @@ struct WorkoutView: View {
         } else { session.startRest(0) }
     }
 
+    private var timerEnd: Date? { holdEnd ?? session.restEnd }
+
     var body: some View {
+        workout
+        .onChange(of:timerEnd,initial:true) { _, end in
+            if !editing { studio.alarm.set(end,hold:holdEnd != nil) }
+        }
+        .onDisappear {
+            // A rest keeps counting after you leave the workout. A timed exercise doesn’t.
+            if !editing { studio.alarm.set(closed ? nil : session.restEnd) }
+        }
+    }
+
+    private var workout: some View {
         NavigationStack {
             VStack(spacing:0) {
                 HStack {
@@ -164,13 +177,6 @@ struct WorkoutView: View {
         .sheetTheme()
         .onChange(of:session) { _, value in
             if !editing && !closed { studio.data.draft = value }
-        }
-        .onChange(of:holdEnd ?? session.restEnd,initial:true) { _, end in
-            if !editing { studio.alarm.set(end,hold:holdEnd != nil) }
-        }
-        .onDisappear {
-            // A rest keeps counting after you leave the workout. A timed exercise doesn’t.
-            if !editing { studio.alarm.set(closed ? nil : session.restEnd) }
         }
         .sheet(isPresented:$guide) { Guide(move:current.target) }
         .sheet(isPresented:$breaks) {
