@@ -9,7 +9,7 @@ concurrency:
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
         with:
@@ -22,13 +22,6 @@ jobs:
           swiftc App/Domain.swift App/Catalog.swift Tests/LogicTests.swift -o "$RUNNER_TEMP/checks"
           "$RUNNER_TEMP/checks"
           python3 release.py build
-  screens:
-    runs-on: macos-26
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v6
-        with:
-          persist-credentials: false
       - name: Use the app in an iPhone simulator
         run: |
           set -eo pipefail
