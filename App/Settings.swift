@@ -83,7 +83,7 @@ struct SettingsScreen: View {
                     do { try studio.restore(data) } catch { message = error.localizedDescription }
                 }
                 Button("Cancel",role:.cancel) {}
-            } message: { data in Text("The backup contains \(data.log.count) workouts and \(data.routines.count) routines. It will replace your local log, settings and unfinished session.") }
+            } message: { data in Text("The backup contains \(counted(data.log.count,"workout")) and \(counted(data.routines.count,"routine")). It will replace your local log, settings and unfinished session.") }
             .alert("Backup",isPresented:Binding(get:{message != nil},set:{ if !$0 { message = nil } })) { Button("OK") {} } message: { Text(message ?? "") }
         }.sheetTheme()
     }

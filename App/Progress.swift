@@ -58,7 +58,7 @@ struct ProgressScreen: View {
                                     }.padding(.vertical,12).padding(.horizontal,19).frame(minWidth:96)
                                         .foregroundStyle(active ? .white : Color.ink)
                                         .background(active ? Color.berryFill : Color.petal,in:RoundedRectangle(cornerRadius:16))
-                                }
+                                }.accessibilityAddTraits(active ? .isSelected : [])
                             }
                         }
                     }.scrollIndicators(.hidden)
@@ -103,7 +103,7 @@ struct ProgressScreen: View {
     }
 
     var chart: some View {
-        let ids = data.log.flatMap { $0.entries.filter { $0.last != nil }.map(\.id) }
+        let ids = Set(data.log.flatMap { $0.entries.filter { $0.last != nil }.map(\.id) })
         let options = data.library.filter { ids.contains($0.id) }.sorted { $0.name < $1.name }
         let movement = options.first(where:{ $0.id == explore }) ?? options.first(where:{ $0.gear.weighted }) ?? options.first ?? Catalog.unknown
         let series = Array(data.history(movement.id).prefix(12).reversed())

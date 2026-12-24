@@ -106,7 +106,7 @@ struct TodayView: View {
     func hero(_ r: Routine) -> some View {
         let isDraft = studio.data.draft != nil
         let next = studio.data.upcoming(studio.today)
-        let schedule = next?.0.id == r.id && override == nil ? next?.1 : nil
+        let schedule = next?.0.id == r.id && override == nil && !r.days.isEmpty ? next?.1 : nil
         let when = schedule.map { date in
             if Day.same(date,studio.today) { return "Today" }
             return date.formatted(.dateTime.weekday(.wide))

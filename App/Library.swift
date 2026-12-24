@@ -32,7 +32,7 @@ struct LibraryView: View {
                                 .foregroundStyle(group == name ? .white : Color.muted)
                                 .background(group == name ? Color.berryFill : Color.surface, in:Capsule())
                                 .overlay(Capsule().strokeBorder(Color.edge))
-                        }
+                        }.accessibilityAddTraits(group == name ? .isSelected : [])
                     }
                 }
             }.scrollIndicators(.hidden)
@@ -118,7 +118,7 @@ struct NewExercise: View {
                         }.disabled(name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                     }
                 }
-        }.sheetTheme()
+        }.sheetTheme().interactiveDismissDisabled(!name.isEmpty || !notes.isEmpty)
     }
 }
 

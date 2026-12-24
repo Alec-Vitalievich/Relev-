@@ -134,7 +134,7 @@ struct Root: View {
                         Text("Resume \(draft.routine.name)").lineLimit(1)
                         Spacer()
                         Text("\(draft.count)/\(draft.total) sets")
-                    }.font(.subheadline.bold()).padding(.horizontal,22).frame(height:46)
+                    }.font(.subheadline.bold()).padding(.horizontal,22).frame(minHeight:46)
                 }.foregroundStyle(.white).background(Color.berryFill)
             }
             HStack(spacing: 0) {
