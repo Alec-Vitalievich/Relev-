@@ -40,6 +40,7 @@ For your own iPhone or iPad, connect it to the Mac and select it as the run dest
 - Set **Between exercises** and **After each round** separately. Tap a duration for presets or set minutes and seconds up to 59:59. Zero skips the timer. Tap **Next in superset** after logging a set to rotate through the exercises. Shorter exercises drop out when their sets are complete.
 - During training, tap **Rest** to start a one-time break or edit the remaining workout. **Also update routine** saves the timing for next time. Pause, resume, add or subtract 15 seconds, or skip from the timer bar.
 - Relevé plays a sound or vibrates when a rest or timed exercise ends. If you allow notifications, iOS also alerts you when the phone is locked or you’re in another app. Turn this off with **Settings → Alert when a timer ends**.
+- **Settings → Appearance** switches between Light and Dark. Automatic follows your device and is the default. Each device keeps its own choice.
 - **Settings → Keep screen awake** is on by default on each device. Relevé releases Auto-Lock when it leaves the foreground. Turn this setting off to conserve battery.
 
 ## Ballerina conditioning

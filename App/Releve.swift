@@ -36,7 +36,10 @@ enum SectionTab: String, CaseIterable {
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             #if DEBUG
-            if CommandLine.arguments.contains("-UITest") && CommandLine.arguments.contains("-Fresh") { return }
+            if CommandLine.arguments.contains("-UITest") && CommandLine.arguments.contains("-Fresh") {
+                UserDefaults.standard.removeObject(forKey: Appearance.setting)
+                return
+            }
             #endif
             if FileManager.default.fileExists(atPath: file.path) {
                 data = try JSONDecoder().decode(TrainingData.self, from: Data(contentsOf: file))
@@ -93,12 +96,13 @@ enum SectionTab: String, CaseIterable {
     @State private var studio = Studio()
     @Environment(\.scenePhase) private var phase
     @AppStorage("keepAwake") private var keepAwake = true
+    @AppStorage(Appearance.setting) private var appearance = Appearance.automatic
     var body: some Scene {
         WindowGroup {
             Root()
                 .environment(studio)
                 .tint(Color.berry)
-                .preferredColorScheme(.light)
+                .background(WindowAppearance(appearance: appearance))
                 .onChange(of: keepAwake && phase == .active, initial: true) { _, awake in
                     UIApplication.shared.isIdleTimerDisabled = awake
                 }
@@ -131,7 +135,7 @@ struct Root: View {
                         Spacer()
                         Text("\(draft.count)/\(draft.total) sets")
                     }.font(.subheadline.bold()).padding(.horizontal,22).frame(height:46)
-                }.foregroundStyle(.white).background(Color.berry)
+                }.foregroundStyle(.white).background(Color.berryFill)
             }
             HStack(spacing: 0) {
                 ForEach(SectionTab.allCases, id: \.self) { item in
@@ -156,7 +160,7 @@ struct Root: View {
             }
             .padding(.horizontal, 7).padding(.vertical, 5)
             .frame(maxWidth: .infinity)
-            .background(.white.shadow(.drop(color: Color.ink.opacity(0.05), radius: 11, y: -3)))
+            .background(Color.surface.shadow(.drop(color: Color.shade.opacity(0.05), radius: 11, y: -3)))
             .overlay(alignment: .top) { Divider().opacity(0.5) }
         }
         .buttonStyle(.plain)

@@ -1,14 +1,66 @@
 import SwiftUI
 
 extension Color {
-    static let berry = Color(hex: 0xC52E61)
-    static let rose = Color(hex: 0xE24577)
-    static let ink = Color(hex: 0x412130)
-    static let muted = Color(hex: 0x826671)
-    static let paper = Color(hex: 0xFFF8F9)
-    static let petal = Color(hex: 0xFCE4EB)
-    static let blush = Color(hex: 0xFFF0F4)
-    static let edge = Color(hex: 0xF4DFE6)
+    // Berry for text and icons. Use berryFill behind white text.
+    static let berry = Color(light: 0xC52E61, dark: 0xFF94B4)
+    static let berryFill = Color(hex: 0xC52E61)
+    static let rose = Color(light: 0xE24577, dark: 0xFF6F9A)
+    static let ink = Color(light: 0x412130, dark: 0xFBEAF0)
+    static let muted = Color(light: 0x826671, dark: 0xCBABB8)
+    static let paper = Color(light: 0xFFF8F9, dark: 0x1D1016)
+    static let surface = Color(light: 0xFFFFFF, dark: 0x2B1922)
+    static let petal = Color(light: 0xFCE4EB, dark: 0x472735)
+    static let blush = Color(light: 0xFFF0F4, dark: 0x362029)
+    static let edge = Color(light: 0xF4DFE6, dark: 0x5A3745)
+    static let shade = Color(light: 0x412130, dark: 0x000000)
+    // The exercise figures have dark hair and clothes, so they stay on a light tile.
+    static let tile = Color(light: 0xFFF0F4, dark: 0xF3D9E1)
+
+    init(light: Int, dark: Int) {
+        let day = UIColor(Color(hex: light)), night = UIColor(Color(hex: dark))
+        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? night : day })
+    }
+}
+
+enum Appearance: String, CaseIterable {
+    case automatic = "Automatic", light = "Light", dark = "Dark"
+    static let setting = "appearance"
+    var style: UIUserInterfaceStyle {
+        switch self {
+        case .automatic: .unspecified
+        case .light: .light
+        case .dark: .dark
+        }
+    }
+}
+
+/// Applies the chosen appearance to the whole window, so sheets, full-screen covers, alerts
+/// and the keyboard follow it too. A sheet that is already open can miss a change back to
+/// Automatic with preferredColorScheme.
+struct WindowAppearance: UIViewRepresentable {
+    let appearance: Appearance
+    final class Probe: UIView {
+        var style = UIUserInterfaceStyle.unspecified
+        func apply() {
+            guard let window, window.overrideUserInterfaceStyle != style else { return }
+            window.overrideUserInterfaceStyle = style
+        }
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            apply()
+        }
+    }
+    func makeUIView(context: Context) -> Probe {
+        let view = Probe()
+        view.isUserInteractionEnabled = false
+        view.style = appearance.style
+        return view
+    }
+    func updateUIView(_ view: Probe, context: Context) {
+        view.style = appearance.style
+        // Wait until SwiftUI has finished this update before changing the window.
+        DispatchQueue.main.async { view.apply() }
+    }
 }
 
 extension Font {
@@ -19,22 +71,22 @@ extension Font {
 }
 
 extension View {
-    func panel(_ padding: CGFloat = 16, radius: CGFloat = 21, fill: Color = .white) -> some View {
+    func panel(_ padding: CGFloat = 16, radius: CGFloat = 21, fill: Color = .surface) -> some View {
         self.padding(padding)
             .background(fill, in: RoundedRectangle(cornerRadius: radius))
             .overlay(RoundedRectangle(cornerRadius: radius).strokeBorder(Color.edge.opacity(0.85), lineWidth: 0.8))
-            .shadow(color: .ink.opacity(0.028), radius: 6, y: 3)
+            .shadow(color: .shade.opacity(0.028), radius: 6, y: 3)
     }
     func iconButton(_ size: CGFloat = 40) -> some View {
         self.font(.system(size: 17, weight: .medium))
             .foregroundStyle(Color.ink).frame(width: size, height: size)
-            .background(.white, in: Circle()).overlay(Circle().strokeBorder(Color.edge))
+            .background(Color.surface, in: Circle()).overlay(Circle().strokeBorder(Color.edge))
     }
     func capsuleButton(solid: Bool = true) -> some View {
         self.font(.system(size: 15, weight: .bold, design: .rounded))
             .foregroundStyle(solid ? .white : Color.berry)
             .padding(.horizontal, 18).frame(minHeight: 46)
-            .background(solid ? Color.berry : Color.petal, in: Capsule())
+            .background(solid ? Color.berryFill : Color.petal, in: Capsule())
     }
     func contentWidth(_ max: CGFloat = 730) -> some View {
         self.frame(maxWidth: max).padding(.horizontal, 20).frame(maxWidth: .infinity)
@@ -46,6 +98,10 @@ extension View {
         self.tint(Color.berry)
             .foregroundStyle(Color.ink)
             .presentationBackground(Color.paper)
+    }
+    /// Gives form and list rows the app’s dark colour. Light mode keeps the system’s white rows.
+    func warmRows(_ scheme: ColorScheme) -> some View {
+        self.listRowBackground(scheme == .dark ? Color.surface : nil)
     }
 }
 
@@ -65,14 +121,39 @@ struct Heading<Accessory: View>: View {
     }
 }
 
+/// Fades a routine cover behind its title.
+struct CoverShade: View {
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.dynamicTypeSize) private var textSize
+    let light: [Color]
+    let end: CGFloat
+    let dark: Color
+    var body: some View {
+        if scheme == .dark {
+            ZStack {
+                Color.paper.opacity(0.12)
+                LinearGradient(stops: [
+                    .init(color: dark, location: 0),
+                    .init(color: dark.opacity(0.95), location: 0.5),
+                    // Larger text can reach across the painting.
+                    .init(color: dark.opacity(textSize > .xLarge ? 0.85 : 0), location: 0.86)
+                ], startPoint: .leading, endPoint: .trailing)
+            }
+        } else {
+            LinearGradient(colors: light, startPoint: .leading, endPoint: UnitPoint(x: end, y: 0.5))
+        }
+    }
+}
+
 struct PreviewTile: View {
     var exercise: Exercise
     var size: CGFloat = 62
     var body: some View {
         Figure(picture: exercise.picture)
+            .environment(\.colorScheme, .light)
             .padding(3)
             .frame(width: size+8,height:size)
-            .background(Color.blush, in: RoundedRectangle(cornerRadius: 15))
+            .background(Color.tile, in: RoundedRectangle(cornerRadius: 15))
     }
 }
 

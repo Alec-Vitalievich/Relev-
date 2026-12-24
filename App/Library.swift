@@ -30,7 +30,7 @@ struct LibraryView: View {
                         Button { group = name } label: {
                             Text(name).font(.subheadline.weight(.semibold)).padding(.horizontal,15).frame(height:37)
                                 .foregroundStyle(group == name ? .white : Color.muted)
-                                .background(group == name ? Color.berry : .white, in:Capsule())
+                                .background(group == name ? Color.berryFill : Color.surface, in:Capsule())
                                 .overlay(Capsule().strokeBorder(Color.edge))
                         }
                     }
@@ -74,6 +74,7 @@ struct LibraryView: View {
 }
 
 struct NewExercise: View {
+    @Environment(\.colorScheme) var scheme
     @Environment(\.dismiss) var dismiss
     @Environment(Studio.self) var studio
     var add: (Exercise) -> Void
@@ -94,14 +95,17 @@ struct NewExercise: View {
                     }
                     Toggle("Each side",isOn:$side)
                     TextField("Technique notes",text:$notes,axis:.vertical)
-                }
+                }.warmRows(scheme)
                 Section("Illustration") {
                     Picker("Use a similar movement",selection:$picture) {
                         Text("None").tag("custom")
                         ForEach(Catalog.all) { Text($0.name).tag($0.id) }
                     }
-                    if picture != "custom" { Figure(picture:picture).frame(height:140) }
-                }
+                    if picture != "custom" {
+                        Figure(picture:picture).frame(height:140)
+                            .background(scheme == .dark ? Color.tile : .clear,in:RoundedRectangle(cornerRadius:15))
+                    }
+                }.warmRows(scheme)
             }.scrollContentBackground(.hidden).background(Color.paper)
                 .navigationTitle("New exercise").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -130,7 +134,9 @@ struct PosePair: View {
     }
     func pose(_ final: Bool) -> some View {
         VStack(spacing:6) {
-            Figure(picture:exercise.picture,active:final,paired:true).frame(height:height)
+            Figure(picture:exercise.picture,active:final,paired:true)
+                .environment(\.colorScheme,.light).frame(height:height)
+                .background(Color.tile,in:RoundedRectangle(cornerRadius:15))
             Text(final ? (exercise.measure == .sec ? "Hold" : "Move") : "Set up").smallLabel()
         }.frame(maxWidth:.infinity)
     }

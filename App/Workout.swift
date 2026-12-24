@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct WorkoutView: View {
+    @Environment(\.colorScheme) var scheme
     @Environment(Studio.self) var studio
     @Environment(\.dismiss) var dismiss
     @State var session: Workout
@@ -350,7 +351,7 @@ struct WorkoutView: View {
                             Text("\(e.completed.count)/\(e.target.sets)").font(.subheadline)
                             if e.finished { Image(systemName:"checkmark.circle.fill") }
                         }
-                    }.accessibilityIdentifier("jump-\(e.id)")
+                    }.accessibilityIdentifier("jump-\(e.id)").warmRows(scheme)
                 }
             }.scrollContentBackground(.hidden).background(Color.paper)
                 .navigationTitle("Exercises").navigationBarTitleDisplayMode(.inline)
@@ -441,6 +442,7 @@ struct RestBar: View {
 }
 
 struct WorkoutBreaks: View {
+    @Environment(\.colorScheme) var scheme
     @Environment(Studio.self) var studio
     @Environment(\.dismiss) var dismiss
     @State var move: Move
@@ -456,10 +458,11 @@ struct WorkoutBreaks: View {
                     Button("Start \(durationText(manual)) now",systemImage:"timer") {
                         apply(nil,false,manual); dismiss()
                     }.disabled(manual == 0).accessibilityIdentifier("startBreak")
-                }
+                }.warmRows(scheme)
                 Section {
                     Toggle("Start rest timer automatically",isOn:$studio.data.autoRest)
                 } footer: { Text("Applies to all workouts immediately.") }
+                .warmRows(scheme)
                 BreakFields(seconds:$move.rest,transition:$move.transition,grouped:move.superset != nil)
                 Section {
                     if let routine = studio.data.routines.first(where:{ $0.id == studio.run?.routine.id }),
@@ -468,7 +471,10 @@ struct WorkoutBreaks: View {
                     }
                     Button("Apply and start rest") { apply(move,save,move.rest); dismiss() }
                 } footer: { Text("Tap Apply to change upcoming breaks. Choose Apply and start rest to replace the current timer too.") }
+                .warmRows(scheme)
             }
+            // Light mode keeps the system’s form background.
+            .scrollContentBackground(scheme == .dark ? .hidden : .automatic).background(Color.paper)
             .navigationTitle("Rest settings").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() } }

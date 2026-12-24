@@ -57,7 +57,7 @@ struct ProgressScreen: View {
                                         Text(r.day == nil ? r.name : r.label).font(.headline).lineLimit(1)
                                     }.padding(.vertical,12).padding(.horizontal,19).frame(minWidth:96)
                                         .foregroundStyle(active ? .white : Color.ink)
-                                        .background(active ? Color.berry : Color.petal,in:RoundedRectangle(cornerRadius:16))
+                                        .background(active ? Color.berryFill : Color.petal,in:RoundedRectangle(cornerRadius:16))
                                 }
                             }
                         }

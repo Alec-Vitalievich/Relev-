@@ -86,7 +86,7 @@ struct CalendarScreen: View {
             }
             .foregroundStyle(selected ? .white : Color.ink)
             .frame(maxWidth:.infinity,minHeight:43)
-            .background(selected ? Color.berry : done ? Color.petal : .clear,in:RoundedRectangle(cornerRadius:13))
+            .background(selected ? Color.berryFill : done ? Color.petal : .clear,in:RoundedRectangle(cornerRadius:13))
             .overlay { if !selected && Day.same(d,studio.today) { RoundedRectangle(cornerRadius:13).strokeBorder(Color.rose) } }
         }.accessibilityLabel("\(d.formatted(date:.complete,time:.omitted)), \(done ? "logged" : planned ? "planned" : "rest")")
     }
@@ -140,6 +140,7 @@ struct CalendarScreen: View {
 }
 
 struct WorkoutDetails: View {
+    @Environment(\.colorScheme) var scheme
     @Environment(Studio.self) var studio
     @Environment(\.dismiss) var dismiss
     let workout: Workout
@@ -152,7 +153,7 @@ struct WorkoutDetails: View {
                     Text(workout.routine.name).font(.display(23))
                     Text("\(workout.count) sets · \(workout.entries.filter { !$0.completed.isEmpty }.count) exercises").foregroundStyle(Color.berry)
                     if !workout.note.isEmpty { Text(workout.note) }
-                }
+                }.warmRows(scheme)
                 ForEach(workout.entries.filter { !$0.completed.isEmpty }) { e in
                     let ex = studio.data.exercise(e.id)
                     HStack(alignment:.top) {
@@ -170,8 +171,8 @@ struct WorkoutDetails: View {
                             if bests.contains(e.id) { Label("Best",systemImage:"star.fill") }
                         }.font(.caption.bold()).foregroundStyle(Color.berry)
                     }
-                }
-                Button("Delete workout",role:.destructive) { confirm = true }
+                }.warmRows(scheme)
+                Button("Delete workout",role:.destructive) { confirm = true }.warmRows(scheme)
             }.scrollContentBackground(.hidden).background(Color.paper)
                 .navigationTitle(workout.date.formatted(date:.abbreviated,time:.omitted)).navigationBarTitleDisplayMode(.inline)
                 .toolbar {
