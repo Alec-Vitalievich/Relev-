@@ -14,6 +14,16 @@
       "localizedDescription": "Follow three days of ballet conditioning or build your own gym routine. Log each set and see which weight to try next. Your first weight is yours to choose. You can change the suggested targets at any time.",
       "versions": [
         {
+          "version": "1.4.0",
+          "buildVersion": "5",
+          "size": 10640155,
+          "sha256": "59d330824f4204018a19cac45a0d7c4b4ac0d23ae465d40b89f7625ae5c26222",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Alec-Vitalievich/Relev-/releases/download/v1.4.0/Releve.ipa",
+          "date": "2026-12-24T15:07:10Z",
+          "localizedDescription": "Train in dark mode, with an Automatic, Light or Dark choice in Settings"
+        },
+        {
           "version": "1.3.0",
           "buildVersion": "4",
           "size": 10597004,
