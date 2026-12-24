@@ -86,7 +86,7 @@ struct RoutineChooser: View {
                         Image(r.cover).resizable().scaledToFill().frame(width:62,height:66,alignment:.trailing).clipped().clipShape(RoundedRectangle(cornerRadius:12))
                         VStack(alignment:.leading,spacing:6) {
                             Text(r.name).font(.headline)
-                            Text("\(r.schedule) · \(r.moves.count) exercises").font(.footnote).foregroundStyle(Color.muted)
+                            Text("\(r.schedule) · \(counted(r.moves.count,"exercise"))").font(.footnote).foregroundStyle(Color.muted)
                         }
                         Spacer()
                         Image(systemName:"chevron.right").foregroundStyle(Color.berry)

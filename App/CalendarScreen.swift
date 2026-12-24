@@ -103,7 +103,7 @@ struct CalendarScreen: View {
                         Image(systemName:"checkmark.circle.fill").font(.title).foregroundStyle(Color.berry)
                         VStack(alignment:.leading,spacing:5) {
                             Text(w.routine.name).font(.headline)
-                            Text(w.count == 1 ? "1 set logged" : "\(w.count) sets logged").font(.subheadline).foregroundStyle(Color.muted)
+                            Text(counted(w.count,"set") + " logged").font(.subheadline).foregroundStyle(Color.muted)
                             if bests > 0 {
                                 Label(bests == 1 ? "New best" : "\(bests) new bests",systemImage:"star.fill")
                                     .font(.caption.bold()).foregroundStyle(Color.berry)
@@ -119,7 +119,7 @@ struct CalendarScreen: View {
                     VStack(alignment:.leading,spacing:5) {
                         Text("Scheduled").smallLabel()
                         Text(r.name).font(.headline)
-                        Text("\(r.moves.count) exercises").font(.footnote).foregroundStyle(Color.muted)
+                        Text(counted(r.moves.count,"exercise")).font(.footnote).foregroundStyle(Color.muted)
                     }
                     Spacer()
                     if !isFuture && studio.data.draft == nil {
@@ -151,7 +151,7 @@ struct WorkoutDetails: View {
             List {
                 Section {
                     Text(workout.routine.name).font(.display(23))
-                    Text("\(workout.count) sets · \(workout.entries.filter { !$0.completed.isEmpty }.count) exercises").foregroundStyle(Color.berry)
+                    Text("\(counted(workout.count,"set")) · \(counted(workout.entries.filter { !$0.completed.isEmpty }.count,"exercise"))").foregroundStyle(Color.berry)
                     if !workout.note.isEmpty { Text(workout.note) }
                 }.warmRows(scheme)
                 ForEach(workout.entries.filter { !$0.completed.isEmpty }) { e in

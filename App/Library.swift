@@ -175,7 +175,9 @@ struct Guide: View {
                         Text(recommendation.reason).font(.subheadline).foregroundStyle(Color.muted)
                         if history.isEmpty && ex.gear.weighted {
                             HStack {
-                                TextField("Starting weight",text:$seed).keyboardType(.decimalPad).textFieldStyle(.roundedBorder)
+                                TextField("Starting weight",text:$seed).keyboardType(.decimalPad)
+                                    .padding(.horizontal,12).frame(minHeight:44)
+                                    .background(Color.blush,in:RoundedRectangle(cornerRadius:12))
                                     .onChange(of:seed) { _,_ in saved = false }
                                 Text(data.unit.rawValue)
                                 Button(saved ? "Saved" : "Set weight") {

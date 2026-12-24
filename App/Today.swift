@@ -127,7 +127,7 @@ struct TodayView: View {
                 Image(systemName:"clock")
                 Text("~\(r.minutes(in:studio.data)) min")
                 Text("·")
-                Text("\(r.moves.count) exercises")
+                Text(counted(r.moves.count,"exercise"))
             }.font(.system(size: 13,weight:.medium)).foregroundStyle(Color.ink.opacity(0.82))
                 .minimumScaleFactor(0.78).lineLimit(1)
             Spacer(minLength: 19)
