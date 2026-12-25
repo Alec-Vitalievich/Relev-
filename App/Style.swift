@@ -101,6 +101,11 @@ extension Font {
 }
 
 extension View {
+    /// Makes a menu again when the colour changes. An open page would keep its value in the old colour.
+    func recoloured() -> some View {
+        let look = LookStore.shared.look
+        return self.id("\(look.theme.rawValue) \(look.custom ?? 0)")
+    }
     /// A heading, in its own lettering or the same as the text.
     func display(_ size: CGFloat) -> some View {
         let look = LookStore.shared.look

@@ -175,7 +175,7 @@ struct RoutineEditor: View {
                     Button("Restore original exercises") { reset = true }.foregroundStyle(Color.berry).warmRows(scheme)
                 }
             }.scrollContentBackground(.hidden).background(Color.paper).scrollDismissesKeyboard(.immediately)
-            .navigationTitle("Routine builder").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Routine").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement:.confirmationAction) {
@@ -273,7 +273,7 @@ struct MoveEditor: View {
                 Button("Remove exercise",role:.destructive) { save(nil,nil); dismiss() }.warmRows(scheme)
             }
             .scrollContentBackground(.hidden).background(Color.paper)
-            .navigationTitle("Exercise targets").navigationBarTitleDisplayMode(.inline)
+            .navigationTitle("Targets").navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement:.confirmationAction) { Button("Apply") { save(move,partner); dismiss() } }

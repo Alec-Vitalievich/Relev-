@@ -33,7 +33,7 @@ struct SettingsScreen: View {
                 Section {
                     Picker("Appearance",selection:$appearance) {
                         ForEach(Appearance.allCases,id:\.self) { Text($0.rawValue).tag($0) }
-                    }.accessibilityIdentifier("appearancePicker")
+                    }.accessibilityIdentifier("appearancePicker").recoloured()
                     Text("Automatic follows your device.").font(.footnote).foregroundStyle(Color.muted)
                     NavigationLink("Colours and fonts") { LookScreen() }.accessibilityIdentifier("lookSettings")
                 }.warmRows(scheme)
@@ -41,7 +41,7 @@ struct SettingsScreen: View {
                     Picker("Unit",selection:$studio.data.unit) {
                         Text("Kilograms").tag(Mass.kg)
                         Text("Pounds").tag(Mass.lb)
-                    }
+                    }.recoloured()
                     step("Dumbbells & other",value:$studio.data.increment)
                     step("Barbell",value:$studio.data.barIncrement)
                     barLink
@@ -102,7 +102,7 @@ struct SettingsScreen: View {
             ForEach([0.25,0.5,1,1.25,2,2.5,5,10].filter { abs($0/unit.factor-value.wrappedValue) > 0.001 },id:\.self) { n in
                 Text("\(n.tidy) \(unit.rawValue)").tag(n/unit.factor)
             }
-        }
+        }.recoloured()
     }
 }
 
@@ -120,11 +120,11 @@ struct LookScreen: View {
             Section("Lettering") {
                 Picker("Text",selection:$store.look.text) {
                     ForEach(AppLook.Lettering.allCases,id:\.self) { Text($0.rawValue).tag($0) }
-                }.accessibilityIdentifier("textFont")
+                }.accessibilityIdentifier("textFont").recoloured()
                 Picker("Headings",selection:$store.look.headings) {
                     Text("Book").tag(AppLook.Headings.original)
                     Text("Match the text").tag(AppLook.Headings.matching)
-                }.accessibilityIdentifier("headingFont")
+                }.accessibilityIdentifier("headingFont").recoloured()
             }.warmRows(scheme)
             Section {
                 Picker("Text size",selection:$store.look.size) {
