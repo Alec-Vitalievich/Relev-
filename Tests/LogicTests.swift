@@ -28,6 +28,37 @@ func checkSaves() throws {
     precondition((try? open(without:"log")) == nil && (try? open(without:"routines")) == nil)
 }
 
+/// Every colour keeps its brightness, so the contrast that was checked for the rose look stays the same.
+func checkLook() throws {
+    let shades = [(0x412130, 0xFFF8F9), (0x826671, 0xFFF8F9), (0xC52E61, 0xFCE4EB), (0xFFFFFF, 0xC52E61), (0xFBEAF0, 0x1D1016), (0xCBABB8, 0x2B1922), (0xFF94B4, 0x472735)]
+    var looks = AppLook.Theme.allCases.map { theme in
+        var look = AppLook()
+        look.theme = theme
+        return look
+    }
+    for custom in [0xFFFF00, 0x00FF00, 0x0000FF, 0xFF0000, 0x000000, 0xFFFFFF, 0x808080] {
+        var look = AppLook()
+        look.theme = .custom
+        look.custom = custom
+        looks.append(look)
+    }
+    for look in looks {
+        for (words, page) in shades {
+            let before = Shade(words).contrast(Shade(page)), after = Shade(look.tint(words)).contrast(Shade(look.tint(page)))
+            precondition(abs(after - before) / before < 0.05, "\(look.theme) \(String(words, radix: 16)) on \(String(page, radix: 16)): \(before) became \(after)")
+        }
+        let copy = try JSONDecoder().decode(AppLook.self, from: JSONEncoder().encode(look))
+        precondition(copy == look)
+    }
+    precondition(AppLook().tint(0xC52E61) == 0xC52E61 && looks[1].tint(0xC52E61) != 0xC52E61)
+    precondition(looks[1].tint(0xFFFFFF) == 0xFFFFFF && looks[1].tint(0) == 0)
+    // Green stays green, unless green is the chosen colour.
+    let sage = looks[AppLook.Theme.allCases.firstIndex(of: .sage)!]
+    precondition(looks[1].tint(0x418573) == 0x418573 && sage.tint(0x418573) != 0x418573)
+    let unknown = try JSONDecoder().decode(AppLook.self, from: Data(#"{"theme":"Neon","text":"Book","custom":-4}"#.utf8))
+    precondition(unknown.theme == .original && unknown.text == .book && unknown.custom == nil && unknown.size == .standard)
+}
+
 func checkPlates() {
     func load(_ weight: Double,_ setup: BarSetup = .kg) -> BarLoad? { BarLoad(weight,bar:setup.weight,plates:setup.plates) }
     precondition(load(72.5)?.side == [25,1.25] && load(72.5)?.exact == true && load(72.5)?.total == 72.5)
@@ -309,6 +340,7 @@ func checkCorrections() {
         try checkSaves()
         checkPlates()
         checkCorrections()
-        print("Passed routine, circuit, load, history, unit, persistence, older save, streak, personal best, plate and correction checks.")
+        try checkLook()
+        print("Passed routine, circuit, load, history, unit, persistence, older save, streak, personal best, plate, correction and colour checks.")
     }
 }

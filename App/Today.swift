@@ -62,13 +62,13 @@ struct TodayView: View {
         return HStack(spacing: 10) {
             HStack(spacing: 6) {
                 Bow()
-                Text("Relevé").font(.display(34)).tracking(-1.1).minimumScaleFactor(0.72).lineLimit(1)
+                Text("Relevé").display(34).tracking(-1.1).minimumScaleFactor(0.72).lineLimit(1)
             }
             Spacer(minLength: 0)
             Button { studio.tab = .progress } label: {
                 HStack(spacing: 5) {
                     Image(systemName: "flame.fill").foregroundStyle(Color.rose)
-                    Text(count == 1 ? "1 week" : "\(count) weeks").font(.system(size: 13,weight: .bold,design: .rounded))
+                    Text(count == 1 ? "1 week" : "\(count) weeks").font(.fixed(13,.bold,.chosen(or:.rounded)))
                 }
                 .foregroundStyle(Color.berry).padding(.horizontal, 12).frame(height: 36)
                 .background(Color.petal,in: Capsule())
@@ -80,7 +80,7 @@ struct TodayView: View {
 
     private var weekList: some View {
         VStack(alignment:.leading,spacing:12) {
-            Text("This week").font(.display(23))
+            Text("This week").display(23)
             ForEach(0..<7,id:\.self) { day in
                 let d = Day.plus(day,Day.monday(studio.today))
                 ForEach(studio.data.planned(d)) { routine in
@@ -120,7 +120,7 @@ struct TodayView: View {
             .background(Color.surface.opacity(0.78), in: Capsule())
             .padding(.bottom, 11)
             Text(r.name)
-                .font(.display(33)).tracking(-0.7)
+                .display(33).tracking(-0.7)
                 .minimumScaleFactor(0.62).lineLimit(2).frame(maxWidth: 202, minHeight: 72, alignment:.leading)
                 .padding(.bottom, 7)
             HStack(spacing: 5) {
@@ -128,7 +128,7 @@ struct TodayView: View {
                 Text("~\(r.minutes(in:studio.data)) min")
                 Text("·")
                 Text(counted(r.moves.count,"exercise"))
-            }.font(.system(size: 13,weight:.medium)).foregroundStyle(Color.ink.opacity(0.82))
+            }.font(.fixed(13,.medium)).foregroundStyle(Color.ink.opacity(0.82))
                 .minimumScaleFactor(0.78).lineLimit(1)
             Spacer(minLength: 19)
             Button {
@@ -160,7 +160,7 @@ struct TodayView: View {
     func exercises(_ r: Routine) -> some View {
         VStack(alignment: .leading,spacing: 13) {
             HStack {
-                Text("Exercises").font(.display(25))
+                Text("Exercises").display(25)
                 Spacer()
                 if studio.data.draft == nil {
                     Button { choose = true } label: {
@@ -176,7 +176,7 @@ struct TodayView: View {
             block(r.moves.filter { !$0.finisher })
             if r.rounds > 0 {
                 HStack {
-                    Text("Ballet finisher").font(.display(22))
+                    Text("Ballet finisher").display(22)
                     Spacer()
                     Text(r.rounds == 1 ? "1 round" : "\(r.rounds) rounds").smallLabel()
                 }.padding(.top,8)
@@ -207,14 +207,14 @@ struct WeekStrip: View {
             HStack {
                 Button { studio.openCalendar(today) } label: {
                     HStack(spacing: 6) {
-                        Text(today.formatted(.dateTime.month(.wide).year())).font(.system(size: 16,weight: .semibold))
+                        Text(today.formatted(.dateTime.month(.wide).year())).font(.fixed(16,.semibold))
                         Image(systemName: "chevron.right").font(.caption.bold())
                     }
                 }
                 Spacer()
                 let count = studio.data.weekly(today).count
                 Text(count == 1 ? "1 workout this week" : "\(count) workouts this week")
-                    .foregroundStyle(Color.muted).font(.system(size: 13,weight: .medium))
+                    .foregroundStyle(Color.muted).font(.fixed(13,.medium))
             }
             HStack(spacing: 3) {
                 ForEach(0..<7,id:\.self) { i in
@@ -224,9 +224,9 @@ struct WeekStrip: View {
                     let planned = !studio.data.planned(d).isEmpty
                     Button { studio.openCalendar(d) } label: {
                         VStack(spacing:5) {
-                            Text(Day.labels[i]).font(.system(size:12,weight:.medium))
+                            Text(Day.labels[i]).font(.fixed(12,.medium))
                                 .foregroundStyle(current ? .white : Color.muted)
-                            Text("\(Day.calendar.component(.day,from:d))").font(.system(size:18,weight:.semibold,design:.rounded))
+                            Text("\(Day.calendar.component(.day,from:d))").font(.fixed(18,.semibold,.chosen(or:.rounded)))
                             if done {
                                 Image(systemName:"checkmark").font(.system(size:10,weight:.heavy)).foregroundStyle(current ? .white : Color.berry).frame(height:6)
                             } else {

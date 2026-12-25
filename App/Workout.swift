@@ -112,7 +112,7 @@ struct WorkoutView: View {
                                             Text("With · " + session.entries.filter { $0.target.superset == group && $0.id != current.id }.map { studio.data.exercise($0.id).name }.joined(separator:" + ")).font(.caption).foregroundStyle(Color.muted)
                                         }
                                     }
-                                    Text(ex.name).font(.display(26))
+                                    Text(ex.name).display(26)
                                     Text(current.target.target(ex)).font(.subheadline).foregroundStyle(Color.muted)
                                 }
                                 Spacer(minLength:0)
@@ -412,7 +412,7 @@ struct NumberEntry: View {
     var body: some View {
         TextField("–",text:$value)
             .keyboardType(decimal ? .decimalPad : .numberPad)
-            .font(.system(.body,design:.rounded,weight:.semibold))
+            .font(.system(.body,design:.chosen(or:.rounded),weight:.semibold))
             .multilineTextAlignment(.center)
             .focused(input,equals:label)
             .frame(maxWidth:.infinity,minHeight:44)

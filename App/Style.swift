@@ -2,24 +2,19 @@ import SwiftUI
 
 extension Color {
     // Berry for text and icons. Use berryFill behind white text.
-    static let berry = Color(light: 0xC52E61, dark: 0xFF94B4)
-    static let berryFill = Color(hex: 0xC52E61)
-    static let rose = Color(light: 0xE24577, dark: 0xFF6F9A)
-    static let ink = Color(light: 0x412130, dark: 0xFBEAF0)
-    static let muted = Color(light: 0x826671, dark: 0xCBABB8)
-    static let paper = Color(light: 0xFFF8F9, dark: 0x1D1016)
-    static let surface = Color(light: 0xFFFFFF, dark: 0x2B1922)
-    static let petal = Color(light: 0xFCE4EB, dark: 0x472735)
-    static let blush = Color(light: 0xFFF0F4, dark: 0x362029)
-    static let edge = Color(light: 0xF4DFE6, dark: 0x5A3745)
-    static let shade = Color(light: 0x412130, dark: 0x000000)
+    static var berry: Color { Color(light: 0xC52E61, dark: 0xFF94B4) }
+    static var berryFill: Color { Color(light: 0xC52E61, dark: 0xC52E61) }
+    static var rose: Color { Color(light: 0xE24577, dark: 0xFF6F9A) }
+    static var ink: Color { Color(light: 0x412130, dark: 0xFBEAF0) }
+    static var muted: Color { Color(light: 0x826671, dark: 0xCBABB8) }
+    static var paper: Color { Color(light: 0xFFF8F9, dark: 0x1D1016) }
+    static var surface: Color { Color(light: 0xFFFFFF, dark: 0x2B1922) }
+    static var petal: Color { Color(light: 0xFCE4EB, dark: 0x472735) }
+    static var blush: Color { Color(light: 0xFFF0F4, dark: 0x362029) }
+    static var edge: Color { Color(light: 0xF4DFE6, dark: 0x5A3745) }
+    static var shade: Color { Color(light: 0x412130, dark: 0x000000) }
     // The exercise figures have dark hair and clothes, so they stay on a light tile.
-    static let tile = Color(light: 0xFFF0F4, dark: 0xF3D9E1)
-
-    init(light: Int, dark: Int) {
-        let day = UIColor(Color(hex: light)), night = UIColor(Color(hex: dark))
-        self.init(uiColor: UIColor { $0.userInterfaceStyle == .dark ? night : day })
-    }
+    static var tile: Color { Color(light: 0xFFF0F4, dark: 0xF3D9E1) }
 }
 
 enum Appearance: String, CaseIterable {
@@ -34,16 +29,36 @@ enum Appearance: String, CaseIterable {
     }
 }
 
-/// Applies the chosen appearance to the whole window, so sheets, full-screen covers, alerts
-/// and the keyboard follow it too. A sheet that is already open can miss a change back to
+/// Applies light or dark and the text size to the whole window, so sheets, full-screen covers, alerts
+/// and the keyboard follow them too. A sheet that is already open can miss a change back to
 /// Automatic with preferredColorScheme.
 struct WindowAppearance: UIViewRepresentable {
     let appearance: Appearance
+    let size: AppLook.Size
     final class Probe: UIView {
         var style = UIUserInterfaceStyle.unspecified
+        var steps = 0
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            NotificationCenter.default.addObserver(self, selector: #selector(sizeChanged), name: UIContentSizeCategory.didChangeNotification, object: nil)
+        }
+        required init?(coder: NSCoder) { fatalError("Not used in a storyboard") }
+        @objc private func sizeChanged() { apply() }
         func apply() {
-            guard let window, window.overrideUserInterfaceStyle != style else { return }
-            window.overrideUserInterfaceStyle = style
+            guard let window else { return }
+            if window.overrideUserInterfaceStyle != style { window.overrideUserInterfaceStyle = style }
+            guard steps != 0 else {
+                if window.traitOverrides.contains(UITraitPreferredContentSizeCategory.self) {
+                    window.traitOverrides.remove(UITraitPreferredContentSizeCategory.self)
+                }
+                return
+            }
+            // The app’s own value is the phone’s setting, without this change.
+            let phone = UIApplication.shared.preferredContentSizeCategory
+            let sizes: [UIContentSizeCategory] = [.extraSmall, .small, .medium, .large, .extraLarge, .extraExtraLarge, .extraExtraExtraLarge,
+                .accessibilityMedium, .accessibilityLarge, .accessibilityExtraLarge, .accessibilityExtraExtraLarge, .accessibilityExtraExtraExtraLarge]
+            let index = (sizes.firstIndex(of: phone) ?? 3) + steps
+            window.traitOverrides.preferredContentSizeCategory = sizes[min(sizes.count - 1, max(0, index))]
         }
         override func didMoveToWindow() {
             super.didMoveToWindow()
@@ -54,23 +69,49 @@ struct WindowAppearance: UIViewRepresentable {
         let view = Probe()
         view.isUserInteractionEnabled = false
         view.style = appearance.style
+        view.steps = size.steps
         return view
     }
     func updateUIView(_ view: Probe, context: Context) {
         view.style = appearance.style
+        view.steps = size.steps
         // Wait until SwiftUI has finished this update before changing the window.
         DispatchQueue.main.async { view.apply() }
     }
 }
 
-extension Font {
-    static func display(_ size: CGFloat) -> Font {
-        .system(size: size, weight: .semibold, design: .serif)
+/// Gives the whole app the chosen lettering, text size, accent colour and light or dark.
+struct Dressed<Content: View>: View {
+    let appearance: Appearance
+    @ViewBuilder var content: () -> Content
+    var body: some View {
+        content()
+            .fontDesign(LookStore.shared.look.text.design)
+            .tint(Color.berry)
+            .background(WindowAppearance(appearance: appearance, size: LookStore.shared.look.size))
     }
-    static let tag = Font.system(size: 11, weight: .bold, design: .rounded)
+}
+
+extension Font {
+    static var tag: Font { .fixed(11, .bold, .chosen(or: .rounded)) }
+    /// Text with a fixed size. It follows the text size in Settings.
+    static func fixed(_ size: CGFloat, _ weight: Weight, _ design: Design? = nil) -> Font {
+        .system(size: size * LookStore.shared.look.size.factor, weight: weight, design: design)
+    }
 }
 
 extension View {
+    /// Makes a menu again when the colour changes. An open page would keep its value in the old colour.
+    func recoloured() -> some View {
+        let look = LookStore.shared.look
+        return self.id("\(look.theme.rawValue) \(look.custom ?? 0)")
+    }
+    /// A heading, in its own lettering or the same as the text.
+    func display(_ size: CGFloat) -> some View {
+        let look = LookStore.shared.look
+        let design = look.headings == .original ? Font.Design.serif : .chosen(or: .default)
+        return self.font(.fixed(size, .semibold, design)).fontDesign(design)
+    }
     func panel(_ padding: CGFloat = 16, radius: CGFloat = 21, fill: Color = .surface) -> some View {
         self.padding(padding)
             .background(fill, in: RoundedRectangle(cornerRadius: radius))
@@ -83,7 +124,7 @@ extension View {
             .background(Color.surface, in: Circle()).overlay(Circle().strokeBorder(Color.edge))
     }
     func capsuleButton(solid: Bool = true) -> some View {
-        self.font(.system(size: 15, weight: .bold, design: .rounded))
+        self.font(.fixed(15, .bold, .chosen(or: .rounded)))
             .foregroundStyle(solid ? .white : Color.berry)
             .padding(.horizontal, 18).frame(minHeight: 46)
             .background(solid ? Color.berryFill : Color.petal, in: Capsule())
@@ -114,7 +155,7 @@ struct Heading<Accessory: View>: View {
     }
     var body: some View {
         HStack(spacing: 10) {
-            Text(title).font(.display(32)).minimumScaleFactor(0.75)
+            Text(title).display(32).minimumScaleFactor(0.75)
             Spacer(minLength: 0)
             accessory
         }.padding(.top,10).frame(minHeight: 62)
@@ -166,7 +207,7 @@ struct MoveRow: View {
         HStack(spacing: 13) {
             PreviewTile(exercise: ex)
             VStack(alignment: .leading, spacing: 5) {
-                Text(ex.name).font(.system(.body, design: .rounded, weight: .semibold))
+                Text(ex.name).font(.system(.body, design: .chosen(or: .rounded), weight: .semibold))
                     .foregroundStyle(Color.ink).multilineTextAlignment(.leading)
                 if move.superset != nil { Label("Superset",systemImage:"link").font(.caption.bold()).foregroundStyle(Color.berry) }
                 Text(move.target(ex)).font(.subheadline).foregroundStyle(Color.muted)
@@ -199,6 +240,7 @@ struct SearchBox: View {
 
 struct Bow: View {
     var body: some View {
+        let rose = Color.rose
         Canvas { c, size in
             c.scaleBy(x: size.width/48, y: size.height/42)
             for i in [-1,1] {
@@ -210,13 +252,13 @@ struct Bow: View {
                 ribbon.addCurve(to: .init(x:21,y:-6), control1: .init(x:13,y:-15), control2: .init(x:22,y:-16))
                 ribbon.addCurve(to: .zero, control1: .init(x:21,y:5), control2: .init(x:13,y:3))
                 ribbon.addCurve(to:.init(x:16,y:22),control1:.init(x:10,y:2),control2:.init(x:3,y:19))
-                ctx.stroke(ribbon,with:.color(Color.rose),style:.init(lineWidth:2.8,lineCap:.round))
+                ctx.stroke(ribbon,with:.color(rose),style:.init(lineWidth:2.8,lineCap:.round))
                 var extra = Path()
                 extra.move(to:.zero)
                 extra.addQuadCurve(to:.init(x:19,y:-1),control:.init(x:10,y:-6))
-                ctx.stroke(extra,with:.color(Color.rose),lineWidth:1.3)
+                ctx.stroke(extra,with:.color(rose),lineWidth:1.3)
             }
-            c.fill(Path(roundedRect:CGRect(x:20,y:12,width:8,height:9),cornerRadius:3), with:.color(Color.rose))
+            c.fill(Path(roundedRect:CGRect(x:20,y:12,width:8,height:9),cornerRadius:3), with:.color(rose))
         }.frame(width: 37,height: 33).rotationEffect(.degrees(-9)).accessibilityHidden(true)
     }
 }

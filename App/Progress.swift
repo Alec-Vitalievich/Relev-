@@ -42,7 +42,7 @@ struct ProgressScreen: View {
                 }.panel(13,fill:.blush)
                 if !data.log.isEmpty { chart }
                 VStack(alignment:.leading,spacing:7) {
-                    Text("Weekly weight plan").font(.display(25))
+                    Text("Weekly weight plan").display(25)
                     Text("Your next session for each routine. Targets update when you save a workout.").font(.subheadline).foregroundStyle(Color.muted)
                 }
                 if let routine = planDays.first(where:{ $0.id == focus }) ?? planDays.first {
@@ -62,7 +62,7 @@ struct ProgressScreen: View {
                             }
                         }
                     }.scrollIndicators(.hidden)
-                    Text(routine.name).font(.display(22))
+                    Text(routine.name).display(22)
                     VStack(spacing:0) {
                         ForEach(routine.ordered) { m in
                             let ex = data.exercise(m.id)
@@ -97,7 +97,7 @@ struct ProgressScreen: View {
     func stat(_ icon: String, _ value: Int, _ title: String) -> some View {
         VStack(spacing:6) {
             Image(systemName:icon).foregroundStyle(Color.rose).frame(height:22)
-            Text("\(value)").font(.display(27))
+            Text("\(value)").display(27)
             Text(title).font(.caption).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.75)
         }.frame(maxWidth:.infinity)
     }
@@ -164,7 +164,7 @@ struct AboutProgress: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment:.leading,spacing:16) {
-                    Text("Streaks").font(.display(24))
+                    Text("Streaks").display(24)
                     Text("Each Monday–Sunday week with a saved workout adds one week. A streak stays active through the current week so you can take rest days.")
                     PlanExplanation()
                     Text("Allow time to recover between strength sessions. Stop if an exercise hurts. Ask a qualified trainer for help with unfamiliar technique.")
