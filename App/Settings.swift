@@ -41,11 +41,11 @@ struct SettingsScreen: View {
                     Picker("Unit",selection:$studio.data.unit) {
                         Text("Kilograms").tag(Mass.kg)
                         Text("Pounds").tag(Mass.lb)
-                    }.recoloured()
+                    }.recoloured().onChange(of:studio.data.unit) { _,_ in studio.data.fitSteps() }
                     step("Dumbbells & other",value:$studio.data.increment)
                     step("Barbell",value:$studio.data.barIncrement)
                     barLink
-                    Text("Choose the smallest available increase. With two dumbbells, enter the weight of one. For a barbell, include the bar. Switching units converts existing values.").font(.footnote).foregroundStyle(Color.muted)
+                    Text("Choose the smallest available increase. With two dumbbells, enter the weight of one. For a barbell, include the bar. Switching units converts existing weights and picks the nearest usual increase.").font(.footnote).foregroundStyle(Color.muted)
                 }.warmRows(scheme)
                 Section("Workout") {
                     Toggle("Keep screen awake", isOn:$keepAwake)
@@ -75,6 +75,7 @@ struct SettingsScreen: View {
                     defer { if scoped { url.stopAccessingSecurityScopedResource() } }
                     var imported = try JSONDecoder().decode(TrainingData.self,from:Data(contentsOf:url))
                     guard imported.canRestore else { throw CocoaError(.fileReadCorruptFile) }
+                    imported.fitSteps()
                     imported.log.sort { $0.date > $1.date }
                     incoming = imported
                 } catch { message = "Couldn’t open a valid Relevé backup. \(error.localizedDescription)" }
@@ -99,7 +100,7 @@ struct SettingsScreen: View {
         let unit = studio.data.unit
         return Picker(title,selection:value) {
             Text(unit.label(value.wrappedValue)).tag(value.wrappedValue)
-            ForEach([0.25,0.5,1,1.25,2,2.5,5,10].filter { abs($0/unit.factor-value.wrappedValue) > 0.001 },id:\.self) { n in
+            ForEach(WeightStep.choices.filter { abs($0/unit.factor-value.wrappedValue) > 0.001 },id:\.self) { n in
                 Text("\(n.tidy) \(unit.rawValue)").tag(n/unit.factor)
             }
         }.recoloured()

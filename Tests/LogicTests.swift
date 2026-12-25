@@ -300,6 +300,25 @@ func checkCorrections() {
         let lb = Mass.lb
         precondition(abs(lb.parse("22,05")! - 10) < 0.01 && lb.display(10) == "22.05")
         precondition(lb.parse("-2") == nil && lb.parse("nan") == nil)
+        let english = Locale(identifier:"en_US"), german = Locale(identifier:"de_DE")
+        precondition(Mass.kg.parse("1,234",locale:english) == 1234 && abs(lb.parse("1,234",locale:english)! * lb.factor - 1234) < 0.001)
+        precondition(abs(lb.parse("1,234.5",locale:english)! * lb.factor - 1234.5) < 0.001)
+        precondition(Mass.kg.parse("1,234",locale:german) == 1.234 && Mass.kg.parse("32,5",locale:english) == 32.5 && Mass.kg.parse("1.234",locale:english) == 1.234)
+        // Steps stay ones you can load when the unit changes, and your own choice is kept.
+        var steps = TrainingData()
+        steps.unit = .lb
+        steps.fitSteps()
+        precondition(lb.display(steps.increment) == "2.5" && lb.display(steps.barIncrement) == "5")
+        steps.fitSteps()
+        precondition(lb.display(steps.increment) == "2.5" && lb.display(steps.barIncrement) == "5")
+        steps.barIncrement = 2.5 / lb.factor
+        steps.fitSteps()
+        precondition(lb.display(steps.barIncrement) == "2.5")
+        for kg in WeightStep.choices {
+            let pounds = WeightStep.fitted(kg,to:.lb) * lb.factor
+            precondition(WeightStep.choices.contains { abs($0 - pounds) < 0.001 })
+            precondition(WeightStep.choices.contains(WeightStep.fitted(pounds / lb.factor,to:.kg)))
+        }
         let body = Move("side",2,20,40)
         var holds = data.begin(Routine(name:"Core",moves:[body]))
         holds.entries[0].sets = Array(repeating:LoggedSet(kg:nil,count:20,done:true),count:2)

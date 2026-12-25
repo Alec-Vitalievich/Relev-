@@ -40,10 +40,31 @@ enum Mass: String, Codable, CaseIterable {
     var factor: Double { self == .kg ? 1 : 1 / 0.45359237 }
     func display(_ kg: Double) -> String { (kg * factor).tidy }
     func label(_ kg: Double) -> String { display(kg) + " " + rawValue }
-    func parse(_ input: String) -> Double? {
-        guard let v = Double(input.replacingOccurrences(of: ",", with: ".")),
+    func parse(_ input: String, locale: Locale = .current) -> Double? {
+        var text = input
+        // "1,234" is a thousand in English and a decimal in German. "1,234.5" can only be a thousand.
+        if let mark = locale.groupingSeparator, [".", ","].contains(mark),
+           text.range(of: "^[1-9]\\\(mark)[0-9]{3}([.,][0-9]*)?$", options: .regularExpression) != nil {
+            text = text.replacingOccurrences(of: mark, with: "")
+        }
+        guard let v = Double(text.replacingOccurrences(of: ",", with: ".")),
               v.isFinite, (0...2205).contains(v) else { return nil }
         return v / factor
+    }
+}
+
+/// The smallest increase in weight someone can make, saved in kilograms.
+enum WeightStep {
+    static let choices = [0.25, 0.5, 1, 1.25, 2, 2.5, 5, 10]
+    private static let pounds = [0.25: 0.5, 0.5: 1, 1: 2.5, 1.25: 2.5, 2: 5, 2.5: 5, 5: 10, 10: 10]
+    private static let kilograms = [0.25: 0.25, 0.5: 0.25, 1: 0.5, 1.25: 0.5, 2: 1, 2.5: 1, 5: 2.5, 10: 5]
+    private static func choice(_ kg: Double, _ unit: Mass) -> Double? {
+        choices.first { abs($0 - kg * unit.factor) < 0.001 }
+    }
+    /// A step chosen in the other unit, as the nearest usual one in this unit: 2.5 kg becomes 5 lb, not 5.51.
+    static func fitted(_ kg: Double, to unit: Mass) -> Double {
+        guard choice(kg, unit) == nil, let old = choice(kg, unit == .kg ? .lb : .kg) else { return kg }
+        return (unit == .kg ? kilograms[old]! : pounds[old]!) / unit.factor
     }
 }
 
@@ -413,6 +434,11 @@ struct TrainingData: Codable, Equatable {
     var bar: BarSetup {
         get { unit == .kg ? kgBar : lbBar }
         set { if unit == .kg { kgBar = newValue } else { lbBar = newValue } }
+    }
+    /// Keeps the weight steps to ones you can load after the unit changes.
+    mutating func fitSteps() {
+        increment = WeightStep.fitted(increment, to: unit)
+        barIncrement = WeightStep.fitted(barIncrement, to: unit)
     }
     var library: [Exercise] { Catalog.all + extra }
     func exercise(_ id: String) -> Exercise {

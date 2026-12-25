@@ -99,6 +99,7 @@ struct ProgressScreen: View {
             Image(systemName:icon).foregroundStyle(Color.rose).frame(height:22)
             Text("\(value)").display(27)
             Text(title).font(.caption).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.75)
+                .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }.frame(maxWidth:.infinity)
     }
 
@@ -138,8 +139,12 @@ struct ProgressScreen: View {
                 LineMark(x:.value("Date",item.date),y:.value(unit,v)).foregroundStyle(Color.rose)
                 PointMark(x:.value("Date",item.date),y:.value(unit,v)).foregroundStyle(Color.berry)
             }.chartXAxis {
-                AxisMarks(values:series.map(\.date).uniquedDates) {
-                    AxisValueLabel(format:.dateTime.month(.abbreviated).day())
+                let dates = series.map(\.date).uniquedDates
+                AxisMarks(values:dates) { mark in
+                    // The last date sits to the left of its line, as there is no room on the right.
+                    AxisValueLabel(format:.dateTime.month(.abbreviated).day(),
+                                   anchor:dates.count == 1 ? .top : mark.index == 0 ? .topLeading : .topTrailing,
+                                   collisionResolution:.disabled)
                 }
             }.frame(height:122).padding(.horizontal,10)
             Button("View set history") { guide = data.prescription(movement.id) }

@@ -55,7 +55,10 @@ struct CalendarScreen: View {
                 Button { turn(1) } label: { Image(systemName:"chevron.right").iconButton(36) }.accessibilityLabel("Next month")
             }
             LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:2),count:7),spacing:8) {
-                ForEach(Day.labels,id:\.self) { Text($0).font(.caption.bold()).foregroundStyle(Color.muted) }
+                ForEach(Day.labels,id:\.self) {
+                    Text($0).font(.caption.bold()).foregroundStyle(Color.muted).lineLimit(1).minimumScaleFactor(0.7)
+                        .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+                }
                 ForEach(0..<(range.count+leading),id:\.self) { i in
                     if i < leading { Color.clear.frame(height:43) }
                     else { dayButton(Day.plus(i-leading,month)) }
