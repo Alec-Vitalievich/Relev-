@@ -18,14 +18,14 @@ struct RoutinesView: View {
                             Button { edit = r } label: {
                                 VStack(alignment:.leading,spacing:9) {
                                     Text(r.label).smallLabel()
-                                    Text(r.name).font(.display(24)).multilineTextAlignment(.leading)
+                                    Text(r.name).display(24).multilineTextAlignment(.leading)
                                         .lineLimit(2).minimumScaleFactor(0.7).frame(maxWidth:202,alignment:.leading)
                                     Text("\(counted(r.moves.count,"exercise")) · ~\(r.minutes(in:studio.data)) min").font(.subheadline)
                                 }.frame(maxWidth:.infinity,minHeight:119,alignment:.leading).padding(17)
                                 .background {
                                     GeometryReader { geo in
                                         Image(r.cover).resizable().scaledToFill().frame(width:geo.size.width,height:geo.size.height,alignment:.topTrailing).clipped()
-                                            .overlay(CoverShade(light:[Color.petal,Color.petal.opacity(0.9),.clear],end:0.78,dark:.petal))
+                                            .overlay(CoverShade(light:[Color(hex: 0xFCE4EB),Color(hex: 0xFCE4EB).opacity(0.9),.clear],end:0.78,dark:Color(hex: 0x472735)))
                                     }
                                 }
                             }.accessibilityIdentifier("routine-\(r.name)")
@@ -132,7 +132,7 @@ struct RoutineEditor: View {
                             Button {
                                 if chosen { routine.days.remove(i) } else { routine.days.insert(i) }
                             } label: {
-                                Text(Day.labels[i]).font(.system(size:12,weight:.semibold)).minimumScaleFactor(0.72)
+                                Text(Day.labels[i]).font(.fixed(12,.semibold)).minimumScaleFactor(0.72)
                                     .frame(maxWidth:.infinity,minHeight:40).foregroundStyle(chosen ? .white : Color.ink)
                                     .background(chosen ? Color.berryFill : Color.blush,in:RoundedRectangle(cornerRadius:12))
                             }.buttonStyle(.plain).accessibilityAddTraits(chosen ? .isSelected : [])

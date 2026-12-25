@@ -41,6 +41,7 @@ For your own iPhone or iPad, connect it to the Mac and select it as the run dest
 - During training, tap **Rest** to start a one-time break or edit the remaining workout. **Also update routine** saves the timing for next time. Pause, resume, add or subtract 15 seconds, or skip from the timer bar.
 - Relevé plays a sound or vibrates when a rest or timed exercise ends. If you allow notifications, iOS also alerts you when the phone is locked or you’re in another app. Turn this off with **Settings → Alert when a timer ends**.
 - **Settings → Appearance** switches between Light and Dark. Automatic follows your device and is the default. Each device keeps its own choice.
+- **Settings → Colours and fonts** changes the app’s colour, the lettering of the text and headings, and the text size. Choose one of seven colours or your own. The app works out the other shades and keeps their contrast. Painted covers keep their colours. The choice stays on each device and isn’t part of a backup.
 - **Settings → Keep screen awake** is on by default on each device. Relevé releases Auto-Lock when it leaves the foreground. Turn this setting off to conserve battery.
 
 ## Ballerina conditioning
@@ -76,7 +77,7 @@ Data is local to each installation. **Settings → Export backup** writes a JSON
 Run the FlowTests target with **Product → Test** on a simulator. Tests use an isolated file. The tablet test checks both orientations. The standalone logic checks can be run from this directory.
 
 ```sh
-swiftc App/Domain.swift App/Catalog.swift Tests/LogicTests.swift -o /tmp/releve-checks
+swiftc App/AppLook.swift App/Domain.swift App/Catalog.swift Tests/LogicTests.swift -o /tmp/releve-checks
 /tmp/releve-checks
 ```
 

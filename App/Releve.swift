@@ -38,6 +38,7 @@ enum SectionTab: String, CaseIterable {
             #if DEBUG
             if CommandLine.arguments.contains("-UITest") && CommandLine.arguments.contains("-Fresh") {
                 UserDefaults.standard.removeObject(forKey: Appearance.setting)
+                LookStore.shared.look = AppLook()
                 return
             }
             #endif
@@ -99,10 +100,8 @@ enum SectionTab: String, CaseIterable {
     @AppStorage(Appearance.setting) private var appearance = Appearance.automatic
     var body: some Scene {
         WindowGroup {
-            Root()
+            Dressed(appearance: appearance) { Root() }
                 .environment(studio)
-                .tint(Color.berry)
-                .background(WindowAppearance(appearance: appearance))
                 .onChange(of: keepAwake && phase == .active, initial: true) { _, awake in
                     UIApplication.shared.isIdleTimerDisabled = awake
                 }
@@ -149,7 +148,7 @@ struct Root: View {
                                 .symbolVariant(selected ? .fill : .none)
                                 .font(.system(size: 20, weight: .medium))
                                 .frame(height: 25)
-                            Text(item.rawValue).font(.system(size: 11, weight: selected ? .bold : .medium))
+                            Text(item.rawValue).font(.fixed(11, selected ? .bold : .medium))
                         }
                         .foregroundStyle(selected ? Color.berry : Color.muted)
                         .frame(maxWidth: 140, minHeight: 57).contentShape(Rectangle())

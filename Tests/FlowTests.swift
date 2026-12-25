@@ -214,6 +214,44 @@ import XCTest
         tap(app.buttons["Done"])
     }
 
+    func testColoursAndFonts() throws {
+        launch()
+        shot("RoseToday")
+        tap(app.buttons["Settings"])
+        tap(app.buttons["lookSettings"])
+        tap(app.buttons["theme-Sky"])
+        XCTAssertTrue(app.buttons["theme-Sky"].isSelected)
+        tap(app.buttons["textFont"])
+        tap(app.buttons["Rounded"])
+        tap(app.buttons["headingFont"])
+        tap(app.buttons["Match the text"])
+        app.swipeUp()
+        tap(app.buttons["Largest"])
+        shot("SkyLook")
+        app.navigationBars.buttons.firstMatch.tap()
+        shot("SkySettings")
+        tap(app.buttons["Done"])
+        shot("SkyToday")
+        for tab in ["Routines","Library","Calendar","Progress"] {
+            tap(app.buttons[tab])
+            shot("Sky" + tab)
+        }
+        tap(app.buttons["Today"])
+        tap(app.buttons["startWorkout"])
+        shot("SkyWorkout")
+        app.terminate()
+        launch(false)
+        shot("SkyAfterRelaunch")
+        tap(app.buttons["Settings"])
+        tap(app.buttons["lookSettings"])
+        XCTAssertTrue(app.buttons["theme-Sky"].isSelected)
+        app.swipeUp()
+        tap(app.buttons["Back to the original look"])
+        app.swipeDown()
+        XCTAssertTrue(app.buttons["theme-Rose"].isSelected)
+        shot("RoseAgain")
+    }
+
     func testTablet() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
         XCUIDevice.shared.orientation = .portrait

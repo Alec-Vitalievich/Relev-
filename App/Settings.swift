@@ -35,6 +35,7 @@ struct SettingsScreen: View {
                         ForEach(Appearance.allCases,id:\.self) { Text($0.rawValue).tag($0) }
                     }.accessibilityIdentifier("appearancePicker")
                     Text("Automatic follows your device.").font(.footnote).foregroundStyle(Color.muted)
+                    NavigationLink("Colours and fonts") { LookScreen() }.accessibilityIdentifier("lookSettings")
                 }.warmRows(scheme)
                 Section("Weights") {
                     Picker("Unit",selection:$studio.data.unit) {
@@ -102,6 +103,39 @@ struct SettingsScreen: View {
                 Text("\(n.tidy) \(unit.rawValue)").tag(n/unit.factor)
             }
         }
+    }
+}
+
+/// Changes show straight away, here and in the rest of the app.
+struct LookScreen: View {
+    @Environment(\.colorScheme) var scheme
+    var body: some View {
+        @Bindable var store = LookStore.shared
+        Form {
+            Section("Colour") {
+                ThemeGrid(accent:0xC52E61).padding(.vertical,6)
+                ColorPicker("Choose my own colour",selection:.customLook,supportsOpacity:false)
+                Text("Shades are worked out for you, so words stay easy to read. The painted covers keep their own colours.").font(.footnote).foregroundStyle(Color.muted)
+            }.warmRows(scheme)
+            Section("Lettering") {
+                Picker("Text",selection:$store.look.text) {
+                    ForEach(AppLook.Lettering.allCases,id:\.self) { Text($0.rawValue).tag($0) }
+                }.accessibilityIdentifier("textFont")
+                Picker("Headings",selection:$store.look.headings) {
+                    Text("Book").tag(AppLook.Headings.original)
+                    Text("Match the text").tag(AppLook.Headings.matching)
+                }.accessibilityIdentifier("headingFont")
+            }.warmRows(scheme)
+            Section {
+                Picker("Text size",selection:$store.look.size) {
+                    ForEach(AppLook.Size.allCases,id:\.self) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.segmented).labelsHidden()
+            } header: { Text("Text size") } footer: { Text("Standard follows the text size on your device.") }.warmRows(scheme)
+            Section {
+                Button("Back to the original look") { store.look = AppLook() }.disabled(store.look == AppLook())
+            }.warmRows(scheme)
+        }.scrollContentBackground(.hidden).background(Color.paper)
+        .navigationTitle("Colours and fonts").navigationBarTitleDisplayMode(.inline)
     }
 }
 

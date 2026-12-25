@@ -50,7 +50,7 @@ struct CalendarScreen: View {
             HStack {
                 Button { turn(-1) } label: { Image(systemName:"chevron.left").iconButton(36) }.accessibilityLabel("Previous month")
                 Spacer()
-                Text(month.formatted(.dateTime.month(.wide).year())).font(.display(21))
+                Text(month.formatted(.dateTime.month(.wide).year())).display(21)
                 Spacer()
                 Button { turn(1) } label: { Image(systemName:"chevron.right").iconButton(36) }.accessibilityLabel("Next month")
             }
@@ -77,7 +77,7 @@ struct CalendarScreen: View {
         let done = !studio.data.records(on:d).isEmpty
         return Button { studio.selectedDate = d } label: {
             VStack(spacing:3) {
-                Text("\(Day.calendar.component(.day,from:d))").font(.system(size:16,weight:.semibold,design:.rounded))
+                Text("\(Day.calendar.component(.day,from:d))").font(.fixed(16,.semibold,.chosen(or:.rounded)))
                 if done {
                     Image(systemName:"checkmark.circle.fill").font(.system(size:11)).foregroundStyle(selected ? .white : Color.berry).frame(height:10)
                 } else {
@@ -96,7 +96,7 @@ struct CalendarScreen: View {
         let done = studio.data.records(on:date)
         let planned = studio.data.planned(date).filter { r in !done.contains { $0.routine.id == r.id } }
         return VStack(alignment:.leading,spacing:14) {
-            Text(date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())).font(.display(23))
+            Text(date.formatted(.dateTime.weekday(.wide).month(.abbreviated).day())).display(23)
             ForEach(done) { w in
                 let bests = studio.data.newBests(in:w).count
                 Button { detail = w } label: {
@@ -151,7 +151,7 @@ struct WorkoutDetails: View {
         NavigationStack {
             List {
                 Section {
-                    Text(workout.routine.name).font(.display(23))
+                    Text(workout.routine.name).display(23)
                     Text("\(counted(workout.count,"set")) · \(counted(workout.entries.filter { !$0.completed.isEmpty }.count,"exercise"))").foregroundStyle(Color.berry)
                     if !workout.note.isEmpty { Text(workout.note) }
                 }.warmRows(scheme)

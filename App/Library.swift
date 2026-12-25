@@ -19,7 +19,7 @@ struct LibraryView: View {
     var body: some View {
         VStack(alignment:.leading,spacing: 13) {
             HStack {
-                Text(pick == nil ? "Exercise library" : "Add exercise").font(.display(30))
+                Text(pick == nil ? "Exercise library" : "Add exercise").display(30)
                 Spacer()
                 Button { custom = true } label: { Image(systemName:"plus").iconButton() }.accessibilityLabel("New exercise")
             }.padding(.top,12)
@@ -46,7 +46,7 @@ struct LibraryView: View {
                             HStack(spacing: 11) {
                                 PreviewTile(exercise:ex,size:69)
                                 VStack(alignment:.leading,spacing: 6) {
-                                    Text(ex.name).font(.system(.body,design:.rounded,weight:.semibold))
+                                    Text(ex.name).font(.system(.body,design:.chosen(or:.rounded),weight:.semibold))
                                     Text("\(ex.group) · \(ex.gear.rawValue)").font(.caption).foregroundStyle(Color.muted)
                                 }.multilineTextAlignment(.leading)
                                 Spacer(minLength:0)
@@ -156,7 +156,7 @@ struct Guide: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment:.leading,spacing:18) {
-                    Text(ex.name).font(.display(29))
+                    Text(ex.name).display(29)
                     Text("\(ex.gear.rawValue)  ·  \(move.target(ex))").font(.subheadline.weight(.medium)).foregroundStyle(Color.muted)
                     if ex.picture != "custom" { PosePair(exercise:ex) }
                     ForEach(ex.cues.indices,id:\.self) { i in
@@ -189,7 +189,7 @@ struct Guide: View {
                         }
                     }.frame(maxWidth:.infinity,alignment:.leading).panel()
                     if !history.isEmpty {
-                        Text("Past sessions").font(.display(23))
+                        Text("Past sessions").display(23)
                         ForEach(history.indices,id:\.self) { i in
                             let record = history[i]
                             HStack(alignment:.top) {
