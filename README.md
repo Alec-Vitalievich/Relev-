@@ -70,14 +70,14 @@ To use an alternative, tap the pencil, select a move and pick a swap. For exampl
 
 A streak counts consecutive Monday–Sunday weeks with at least one saved workout. You keep the streak throughout the current week to allow for rest days. Multiple sessions in one week add to the workout count. The schedule repeats across the calendar, including past months. The checkmarks and totals use actual saved sessions.
 
-Data is local to each installation. **Settings → Export backup** writes a JSON file containing routines, custom exercises, settings, notes, history and any unfinished session. Keep it private. Transfer it using Files or AirDrop, then use **Import backup** on the other device. Import replaces the destination log after confirmation. Export the destination first if it has records you need. There is no automatic syncing or merging.
+Data is local to each installation. **Settings → Automatic backups** saves a copy to a folder you choose when you leave the app, and keeps the last seven days. **Settings → Export backup** writes a JSON file containing routines, custom exercises, settings, notes, history and any unfinished session. Keep it private. Transfer it using Files or AirDrop, then use **Import backup** on the other device. Import replaces the destination log after confirmation. Export the destination first if it has records you need. There is no automatic syncing or merging.
 
 ## Verification
 
 Run the FlowTests target with **Product → Test** on a simulator. Tests use an isolated file. The tablet test checks both orientations. The standalone logic checks can be run from this directory.
 
 ```sh
-swiftc App/AppLook.swift App/Domain.swift App/Catalog.swift Tests/LogicTests.swift -o /tmp/releve-checks
+swiftc App/AppLook.swift App/Domain.swift App/Catalog.swift App/BackupLog.swift Tests/BackupTests.swift Tests/LogicTests.swift -o /tmp/releve-checks
 /tmp/releve-checks
 ```
 

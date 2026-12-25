@@ -60,6 +60,10 @@ struct SettingsScreen: View {
                     Button("Export backup",systemImage:"square.and.arrow.up") { backup = true }
                     Button("Import backup",systemImage:"square.and.arrow.down") { restore = true }
                 }.warmRows(scheme)
+                Section("Automatic backups") {
+                    AutoBackupRows()
+                    Text("Pick a folder once, such as one in iCloud Drive. A copy is saved there when you leave Relevé, and the last 7 days are kept. Anyone who can open that folder can read them.").font(.footnote).foregroundStyle(Color.muted)
+                }.warmRows(scheme)
             }.scrollContentBackground(.hidden).background(Color.paper)
             .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }

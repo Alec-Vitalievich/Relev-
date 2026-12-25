@@ -206,6 +206,7 @@ func checkCorrections() {
 
 @main enum LogicTests {
     static func main() throws {
+        BackupTests.run()
         let now = Date.now, monday = Day.monday(now)
         var data = TrainingData()
         precondition(Catalog.byID.count == 49 && data.canRestore)

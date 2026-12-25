@@ -271,4 +271,16 @@ import XCTest
         tap(app.buttons["Done"])
         XCUIDevice.shared.orientation = .portrait
     }
+    func testAutomaticBackupChoice() {
+        launch()
+        app.buttons["Settings"].firstMatch.tap()
+        let choose = app.buttons["autoBackup"].firstMatch
+        for _ in 0..<7 where !choose.isHittable { app.swipeUp() }
+        choose.tap()
+        sleep(4)
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = "Folder picker"
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
 }

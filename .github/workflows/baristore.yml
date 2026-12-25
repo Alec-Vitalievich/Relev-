@@ -39,7 +39,7 @@ jobs:
           set -eo pipefail
           export DEVELOPER_DIR="$(find /Applications -maxdepth 1 -name 'Xcode_[0-9]*.app' | grep -E '/Xcode_[0-9.]+[.]app$' | sort -V | tail -1)/Contents/Developer"
           xcodebuild -version
-          swiftc App/AppLook.swift App/Domain.swift App/Catalog.swift Tests/LogicTests.swift -o "$RUNNER_TEMP/checks"
+          swiftc App/AppLook.swift App/Domain.swift App/Catalog.swift App/BackupLog.swift Tests/BackupTests.swift Tests/LogicTests.swift -o "$RUNNER_TEMP/checks"
           "$RUNNER_TEMP/checks"
           python3 release.py build
       - name: Verify and publish

@@ -24,6 +24,9 @@ enum SectionTab: String, CaseIterable {
     let alarm = Alarm()
     private var writable = true
 
+    /// There is something to lose, and it could be read.
+    var worthBackingUp: Bool { writable && !data.log.isEmpty }
+
     init() {
         var filename = "Releve.json"
         #if DEBUG
@@ -33,6 +36,15 @@ enum SectionTab: String, CaseIterable {
         #endif
         let folder = URL.applicationSupportDirectory
         file = folder.appending(path: filename)
+        AutoBackup.shared.use(.init(title: "Releve backup") { [weak self] in
+            guard let self, self.writable else { throw CocoaError(.fileReadCorruptFile) }
+            let data = self.data
+            return {
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = .sortedKeys
+                return try encoder.encode(data)
+            }
+        })
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             #if DEBUG
@@ -103,6 +115,7 @@ enum SectionTab: String, CaseIterable {
         WindowGroup {
             Dressed(appearance: appearance) { Root() }
                 .environment(studio)
+                .modifier(AutoBackups(worthKeeping: studio.worthBackingUp))
                 .onChange(of: keepAwake && phase == .active, initial: true) { _, awake in
                     UIApplication.shared.isIdleTimerDisabled = awake
                 }
