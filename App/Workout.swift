@@ -11,6 +11,7 @@ struct WorkoutView: View {
     @State private var list = false
     @State private var review = false
     @State private var discard = false
+    @State private var abandon = false
     @State private var holdEnd: Date?
     @State private var closed = false
     @State private var swaps = false
@@ -97,7 +98,7 @@ struct WorkoutView: View {
                     }
                     Spacer()
                     Text("\(session.count) / \(session.total) sets").font(.subheadline.bold()).foregroundStyle(Color.muted)
-                }.padding(.top,6)
+                }.lineLimit(1).minimumScaleFactor(0.7).dynamicTypeSize(...DynamicTypeSize.xxLarge).padding(.top,6)
                 ProgressView(value:Double(session.count),total:Double(max(session.total,1))).padding(.vertical,10)
                 ScrollViewReader { scroll in
                     ScrollView {
@@ -172,6 +173,7 @@ struct WorkoutView: View {
             .toolbar {
                 ToolbarItem(placement:.topBarLeading) {
                     Button {
+                        if editing && session.saved() != studio.data.log.first(where:{ $0.id == session.id })?.saved() { abandon = true; return }
                         if !editing { studio.data.draft = session }
                         dismiss()
                     } label: { Image(systemName:editing ? "xmark" : "chevron.down") }
@@ -210,6 +212,10 @@ struct WorkoutView: View {
             Button("Discard",role:.destructive) { closed = true; studio.data.draft = nil; dismiss() }
             Button("Cancel",role:.cancel) {}
         } message: { Text("This removes this unfinished session and its checked sets.") }
+        .alert("Discard your changes?",isPresented:$abandon) {
+            Button("Discard changes",role:.destructive) { dismiss() }
+            Button("Keep editing",role:.cancel) {}
+        } message: { Text("The workout in your log stays as it was.") }
         // An alert, as an action sheet lets the pink button behind it show through its text.
         .alert("Save \(session.count) of \(session.total) sets?",isPresented:$review) {
             Button("Save workout") {

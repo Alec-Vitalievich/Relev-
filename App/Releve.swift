@@ -44,6 +44,7 @@ enum SectionTab: String, CaseIterable {
             #endif
             if FileManager.default.fileExists(atPath: file.path) {
                 data = try JSONDecoder().decode(TrainingData.self, from: Data(contentsOf: file))
+                data.fitSteps()
                 alarm.set(data.draft?.restEnd)
             }
         } catch {
