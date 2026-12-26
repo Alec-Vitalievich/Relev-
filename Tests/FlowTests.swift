@@ -110,8 +110,8 @@ import XCTest
         for _ in 0..<5 where element.frame.maxY > bar.frame.minY - 20 { nudge() }
     }
     func nudge() {
-        app.coordinate(withNormalizedOffset:CGVector(dx:0.03,dy:0.6))
-            .press(forDuration:0.05,thenDragTo:app.coordinate(withNormalizedOffset:CGVector(dx:0.03,dy:0.4)),withVelocity:.slow,thenHoldForDuration:0.2)
+        app.coordinate(withNormalizedOffset:CGVector(dx:0.12,dy:0.6))
+            .press(forDuration:0.05,thenDragTo:app.coordinate(withNormalizedOffset:CGVector(dx:0.12,dy:0.4)),withVelocity:.slow,thenHoldForDuration:0.2)
     }
 
     func testWarmUps() {
