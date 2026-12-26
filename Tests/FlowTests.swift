@@ -104,6 +104,16 @@ import XCTest
         XCTAssertTrue(app.staticTexts["Each side: 20 + 2.5 + 1.25"].waitForExistence(timeout:5))
     }
 
+    /// Drags the page up until an element is clear of the buttons at the bottom.
+    func reveal(_ element: XCUIElement) {
+        let bar = app.buttons["nextExercise"]
+        for _ in 0..<5 where element.frame.maxY > bar.frame.minY - 20 { nudge() }
+    }
+    func nudge() {
+        app.coordinate(withNormalizedOffset:CGVector(dx:0.03,dy:0.6))
+            .press(forDuration:0.05,thenDragTo:app.coordinate(withNormalizedOffset:CGVector(dx:0.03,dy:0.4)),withVelocity:.slow,thenHoldForDuration:0.2)
+    }
+
     func testWarmUps() {
         launch()
         tap(app.buttons["Switch routine"])
@@ -114,6 +124,7 @@ import XCTest
         XCTAssertTrue(app.buttons["jump-rdl"].waitForNonExistence(timeout:6))
         XCTAssertFalse(app.buttons["warmUp-0"].exists)
         let weight = app.textFields["weight-0"]
+        reveal(weight)
         tap(weight)
         weight.typeText("60")
         XCTAssertFalse(app.buttons["warmUp-0"].exists)
@@ -129,6 +140,7 @@ import XCTest
         tap(app.buttons["workoutList"])
         tap(app.buttons["jump-goblet"])
         XCTAssertTrue(app.buttons["jump-goblet"].waitForNonExistence(timeout:6))
+        reveal(weight)
         tap(weight)
         weight.typeText("20")
         if app.buttons["Done"].isHittable { app.buttons["Done"].tap() }
@@ -155,7 +167,7 @@ import XCTest
         shot("EmptyWeek")
         let count = app.staticTexts["chartCount"]
         XCTAssertEqual(count.label,"12 of 60 sessions")
-        app.swipeUp()
+        nudge()
         shot("ChartRecent")
         tap(app.buttons["Year"])
         XCTAssertEqual(count.label,"53 of 60 sessions")

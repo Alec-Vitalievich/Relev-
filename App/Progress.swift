@@ -195,7 +195,7 @@ struct WeekReviewCard: View {
                 Spacer(minLength:0)
                 arrow("chevron.right","Next week",enabled:shown > 0) { back = shown-1 }
             }
-            HStack(alignment:.top,spacing:5) {
+            HStack(alignment:.top,spacing:14) {
                 total("\(week.workouts)",week.workouts == 1 ? "Workout" : "Workouts","\(before.workouts)")
                 total("\(week.sets)",week.sets == 1 ? "Set" : "Sets","\(before.sets)")
                 total(weight(week.lifted),"\(data.unit.rawValue) lifted",weight(before.lifted))
