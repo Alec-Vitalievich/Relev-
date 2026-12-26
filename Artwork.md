@@ -1,6 +1,6 @@
 # Relevé artwork
 
-The app icon and routine covers were created with the built-in ImageGen tool. The icon is scaled to Apple's 1024-pixel size. The second and third paintings use the first as their style reference. The workout diagrams are original drawings in App/Illustrations.swift and App/Poses.swift.
+The routine covers were created with the built-in ImageGen tool. The second and third paintings use the first as their style reference. The workout diagrams are original drawings in App/Illustrations.swift and App/Poses.swift.
 
 ## Assets.xcassets/Barre.imageset/Barre.png
 
@@ -16,4 +16,8 @@ Use case: illustration-story. Matching third watercolor painting. Same 3:2 lands
 
 ## Assets.xcassets/AppIcon.appiconset/Releve.png
 
-Use case: logo-brand. Square, full bleed, polished iOS fitness app icon artwork with no mask and no border. A single, large, very legible, pearly light pink ivory enamel dumbbell tilting up slightly to the right with a luxurious bright satin pink ballet ribbon bow tied to the center of the grip, two flowing ribbon tails. Each side of the dumbbell is two softly beveled round disc weights with subtle rose reflections. Rich, deep rose pink to vibrant raspberry pink background edge to edge. Luminous and tactile, stylish and simple high-end 3D illustration, two delicate four-point white twinkles above left and below right. Make a dramatic, bold simple tiny-size silhouette, centered with generous 12% margin on each side. Full square image with sharp corners. No text, no numbers, no logo, no person, no frames, no rounded corners, no white margins.
+Painted with GPT Image 2.5 through ElevenLabs, then edited once, and the background matched to the chalky pink of the first version. Prompts:
+
+Square full-bleed app icon artwork, genuinely hand-painted by a human illustrator. Idea: close crop on a dancer's lower legs and feet rising en pointe (relevé) in blush satin pointe shoes, balanced on top of a rolled lilac yoga mat lying horizontally whose spiral end is visible, with one small pink dumbbell resting beside it. Playful, elegant, storybook feeling. Loose gouache and ink, uneven dark plum brush lines, dry-brush texture, visible paper grain. Simple bold composition that reads at tiny size. No text, signature, border, rounded corners, 3D or vector look.
+
+Edit: the whole background becomes the same chalky blush pink. The ribbons are the same pale blush satin as the shoes, neatly wrapped around both ankles with the ends tucked in. The mat is a slightly lighter lilac.
