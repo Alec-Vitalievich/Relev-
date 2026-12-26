@@ -31,6 +31,8 @@ struct DancerScreen: View {
                         .disabled(look == Dancer()).opacity(look == Dancer() ? 0.4 : 1)
                 }.padding(.bottom, 30)
             }.scrollIndicators(.hidden)
+            // Each part starts at the top.
+            .id(part)
         }
         .buttonStyle(.plain)
         .contentWidth(620).background(Color.paper.ignoresSafeArea())
