@@ -7,6 +7,7 @@ struct TodayView: View {
     @State private var edit: Routine?
     @State private var selection: Move?
     @State private var choose = false
+    @State private var dressing = false
 
     private var current: Routine? {
         studio.data.draft?.routine ?? studio.data.routines.first { $0.id == override } ?? studio.data.upcoming(studio.today)?.0
@@ -42,7 +43,9 @@ struct TodayView: View {
                             exercises(r)
                             WeekSummary()
                         } else {
-                            ContentUnavailableView("Build your first routine", systemImage: "dumbbell", description: Text("Pick your exercises and set days for training."))
+                            ContentUnavailableView {
+                                VStack(spacing: 12) { Figure(picture: "wave").frame(width: 130, height: 150); Text("Build your first routine") }
+                            } description: { Text("Pick your exercises and set days for training.") }
                             Button { edit = Routine() } label: { Text("Create routine").frame(maxWidth: .infinity).capsuleButton() }
                         }
                     }
@@ -53,6 +56,7 @@ struct TodayView: View {
         }
         .sheet(item: $edit) { RoutineEditor(routine: $0) }
         .sheet(item: $selection) { Guide(move: $0) }
+        .sheet(isPresented: $dressing) { NavigationStack { DancerScreen() }.sheetTheme() }
         .sheet(isPresented: $choose) {
             RoutineChooser(title: "Choose routine") { r in override = r.id }
         }
@@ -61,7 +65,10 @@ struct TodayView: View {
         let count = studio.data.streak(studio.today)
         return HStack(spacing: 10) {
             HStack(spacing: 6) {
-                Bow()
+                Button { dressing = true } label: {
+                    Portrait(width: 37).offset(y: 1).frame(width: 40, height: 40).background(Color.tile).clipShape(Circle())
+                        .overlay(Circle().strokeBorder(Color.rose.opacity(0.35)))
+                }.accessibilityLabel("My dancer")
                 Text("Relevé").display(34).tracking(-1.1).minimumScaleFactor(0.72).lineLimit(1)
             }
             Spacer(minLength: 0)
@@ -146,10 +153,8 @@ struct TodayView: View {
         .frame(minHeight: 241)
         .background {
             GeometryReader { g in
-                Image(r.cover).resizable().scaledToFill()
-                    .frame(width:g.size.width,height:g.size.height,alignment:.top)
-                    .clipped()
-                    .overlay(CoverShade(light:[Color(hex: 0xFFE2E7).opacity(0.95), Color(hex: 0xFFE2E7).opacity(0.78),.clear],end:0.68,dark:Color(hex: 0x3A1D2A)))
+                RoutineCover(name: r.cover).frame(width:g.size.width,height:g.size.height)
+                    .overlay(CoverShade(light:[Color(hex: 0xFFE2E7).opacity(0.95), Color(hex: 0xFFE2E7).opacity(0.78),.clear],end:0.6,dark:Color(hex: 0x3A1D2A)))
             }
         }
         .clipShape(RoundedRectangle(cornerRadius: 26))

@@ -1,18 +1,14 @@
 # Relevé artwork
 
-The routine covers were created with the built-in ImageGen tool. The second and third paintings use the first as their style reference. The workout diagrams are original drawings in App/Illustrations.swift and App/Poses.swift.
+## The dancer and the routine covers
 
-## Assets.xcassets/Barre.imageset/Barre.png
+Both are original drawings made by the Python scripts in `Tools/dancer`, with no image generator. They need numpy, opencv, pillow and pycairo.
 
-Use case: illustration-story. Standalone landscape hero illustration, aspect ratio 3:2. A gorgeous polished hand-painted fashion editorial illustration for a ballet and strength training app, airy feminine and modern. Asymmetric layout is essential: the ENTIRE LEFT HALF of the painting is empty soft light petal pink softly textured paper fading into the scene, reserved for future typography, nothing is printed. On the RIGHT HALF ONLY, a gracefully athletic adult ballerina dancer in three-quarter view facing to the left, doing a beautiful arabesque at the barre. Her dark chestnut hair in a high ballet bun with a pink ribbon bow, lovely serene detailed face, wearing a deep raspberry rose ballet leotard with slender straps and a fluttering translucent blush pink short wrap skirt. One arm lifted curved elegantly overhead, the other extended down toward a slender wood ballet barre. One long leg extended high behind her off the right edge, weight-bearing leg goes off the bottom edge. Dynamic sweeping pose. Medium framing from raised fingertips to mid thigh, head at 73% across and about 30% down, so she fills the right side. Warm luminous painterly watercolor-gouache with fine burgundy pencil linework, translucent layered fabric, gentle blush and subtle grain, elegant fashion drawing with sophisticated anatomy, not cartoon. Soft glowing afternoon light, impression of tall arched French studio windows and ivory highlights just on the right behind her, wisps of soft pink cherry blossom petals drifting around the figure, a few tiny white glimmers. Romantic balletcore. Overall blush pink and raspberry palette. Edge to edge full bleed, no frames. No writing, letters, typography, markings, graphic design or UI, no other people or reflections.
+- `python3 Tools/dancer/parts.py` draws the parts of the head into `Artwork/Dancer`. Hair, skin, eyes and ribbons are grey, and the app colours them in.
+- `python3 Tools/dancer/covers.py` paints the three rooms into the asset catalog. The app places your dancer in them.
+- `App/Illustrations.swift` draws the body, clothes and equipment. `App/Poses.swift` holds the position for each exercise.
 
-## Assets.xcassets/Weights.imageset/Weights.png
-
-Use case: illustration-story. Standalone 3:2 landscape illustration for a ballet and strength training app. A matching second painting in the series. Keep the SAME adult dancer, pink bow and refined watercolor fashion drawing style, warm blush color palette, and completely clear and quiet entire LEFT HALF of the image. Change her pose and outfit to a strength workout: in the right third, portrait from upper thighs to head, she is standing in profile looking left, doing a biceps curl with one small mauve dumbbell in her near hand raised toward her shoulder and the other arm hangs down, wearing a rose pink athletic tank and high-waisted dark plum yoga leggings. Dark chestnut hair in sleek bun with pink bow. Serene, focused. Sunbeams from tall arched windows to the far right in an airy pilates studio, pale pink petals, a few tiny glints. No ballet barre. Left half is empty softly textured pale blush pink paper, no words, no logos, no UI. No border.
-
-## Assets.xcassets/Studio.imageset/Studio.png
-
-Use case: illustration-story. Matching third watercolor painting. Same 3:2 landscape and same adult ballet dancer, romantic watercolor fashion illustration style, same studio with flowers and window light. The entire left half must remain clear soft pink textured paper. Change pose: back view from mid thigh up of this graceful, strong ballerina on the right third with elegant upright posture, one arm reaching straight out to the right in second, the other curved up over her head, looking to her right over her shoulder, luminous delicate side profile, dark chestnut ballet bun with long flowing rose satin ribbon bow trailing down to her shoulder. A dusty lavender ballet camisole leotard with criss-cross back straps and a flowing lavender chiffon wrap skirt tied at the hip. Light evening sky and glowy pink and lilac sunset at the far right window, floating petals. Romantic, airy and full of gentle movement. No words, no typography, no UI, no border.
+The covers before 1.9.0 were made with an image generator. They and their prompts are in the Git history.
 
 ## Assets.xcassets/AppIcon.appiconset/Releve.png
 

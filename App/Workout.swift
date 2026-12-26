@@ -509,7 +509,9 @@ struct RestBar: View {
         TimelineView(.periodic(from:.now,by:1)) { context in
             let seconds = session.remaining(at:context.date)
             HStack(spacing:6) {
-                Text(seconds == 0 ? "Rest complete" : durationText(seconds)).font(.headline).monospacedDigit()
+                Figure(picture:seconds == 0 ? "cheer" : "sit").frame(width:46,height:44).padding(2)
+                    .background(Color.tile,in:RoundedRectangle(cornerRadius:12))
+                Text(seconds == 0 ? "Rest complete" : durationText(seconds)).font(.headline).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                     .accessibilityLabel(seconds == 0 ? "Rest complete" : "Rest " + durationText(seconds))
                 Spacer(minLength:0)
                 if seconds > 0 {

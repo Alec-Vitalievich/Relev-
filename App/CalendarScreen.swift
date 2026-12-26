@@ -104,7 +104,10 @@ struct CalendarScreen: View {
                 let bests = studio.data.newBests(in:w).count
                 Button { detail = w } label: {
                     HStack(spacing:14) {
-                        Image(systemName:"checkmark.circle.fill").font(.title).foregroundStyle(Color.berry)
+                        Figure(picture:"cheer").frame(width:62,height:74).background(Color.tile,in:RoundedRectangle(cornerRadius:15))
+                            .overlay(alignment:.bottomTrailing) {
+                                Image(systemName:"checkmark.circle.fill").font(.title3).foregroundStyle(.white,Color.berryFill).offset(x:5,y:5)
+                            }
                         VStack(alignment:.leading,spacing:5) {
                             Text(w.routine.name).font(.headline)
                             Text(counted(w.count,"set") + " logged").font(.subheadline).foregroundStyle(Color.muted)
@@ -132,7 +135,10 @@ struct CalendarScreen: View {
                 }.panel(14)
             }
             if done.isEmpty && planned.isEmpty {
-                Label("Rest day",systemImage:"moon.stars").foregroundStyle(Color.muted).frame(maxWidth:.infinity,alignment:.leading).panel()
+                HStack(spacing:14) {
+                    Figure(picture:"sit").frame(width:78,height:66).background(Color.tile,in:RoundedRectangle(cornerRadius:15))
+                    Label("Rest day",systemImage:"moon.stars").foregroundStyle(Color.muted)
+                }.frame(maxWidth:.infinity,alignment:.leading).panel(14)
             }
             if !isFuture && !studio.data.routines.isEmpty && studio.data.draft == nil {
                 Button { choose = true } label: {

@@ -52,6 +52,7 @@ enum SectionTab: String, CaseIterable {
                 UserDefaults.standard.removeObject(forKey: Appearance.setting)
                 UserDefaults.standard.removeObject(forKey: "warmUps")
                 LookStore.shared.look = AppLook()
+                DancerStore.shared.dancer = Dancer()
                 if CommandLine.arguments.contains("-History") { addHistory() }
                 return
             }

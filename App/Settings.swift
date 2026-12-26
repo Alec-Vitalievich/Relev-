@@ -36,6 +36,9 @@ struct SettingsScreen: View {
                         ForEach(Appearance.allCases,id:\.self) { Text($0.rawValue).tag($0) }
                     }.accessibilityIdentifier("appearancePicker").recoloured()
                     Text("Automatic follows your device.").font(.footnote).foregroundStyle(Color.muted)
+                    NavigationLink { DancerScreen(closes:false) } label: {
+                        HStack { Text("My dancer"); Spacer(); Portrait(width:34) }
+                    }.accessibilityIdentifier("dancerSettings")
                     NavigationLink("Colours and fonts") { LookScreen() }.accessibilityIdentifier("lookSettings")
                 }.warmRows(scheme)
                 Section("Weights") {
@@ -123,7 +126,7 @@ struct LookScreen: View {
             Section("Colour") {
                 ThemeGrid(accent:0xC52E61).padding(.vertical,6)
                 ColorPicker("Choose my own colour",selection:.customLook,supportsOpacity:false)
-                Text("Shades are worked out for you, so words stay easy to read. The painted covers keep their own colours.").font(.footnote).foregroundStyle(Color.muted)
+                Text("Shades are worked out for you, so words stay easy to read. The painted covers and your dancer keep their own colours.").font(.footnote).foregroundStyle(Color.muted)
             }.warmRows(scheme)
             Section("Lettering") {
                 Picker("Text",selection:$store.look.text) {
