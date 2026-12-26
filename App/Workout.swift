@@ -16,6 +16,9 @@ struct WorkoutView: View {
     @State private var closed = false
     @State private var swaps = false
     @State private var unchecked: Int?
+    @AppStorage("warmUps") private var suggestWarmUps = true
+    @State private var warmWeight: Double?
+    @State private var warmed: [String: Set<Int>] = [:]
     @FocusState private var input: String?
     var current: Entry { session.entries[session.index] }
     var ex: Exercise { studio.data.exercise(current.id) }
@@ -71,6 +74,10 @@ struct WorkoutView: View {
         }
         // Moving to another box ends the correction.
         .onChange(of:input) { _,_ in unchecked = nil }
+        // Wait until typing ends, so the boxes don’t move while a weight is entered.
+        .onChange(of:WarmUpSource(id:current.id,kg:current.sets.first?.kg,typing:input != nil),initial:true) { old,new in
+            if !new.typing || old.id != new.id { warmWeight = new.kg }
+        }
         .onChange(of:studio.data.seeds[ex.id]) { _,weight in
             // Only the guide can set a starting weight here. Otherwise the exercise changed.
             if guide && !editing { session.entries[session.index].start(at:weight) }
@@ -126,6 +133,7 @@ struct WorkoutView: View {
                                     .buttonStyle(.plain).accessibilityLabel("View technique")
                             }
                             if !editing { targetInfo }
+                            if !editing && suggestWarmUps { warmUps }
                             setTable
                             if ex.measure != .reps && !editing { timer }
                             if current.completed.count > 0 {
@@ -288,6 +296,46 @@ struct WorkoutView: View {
         }
     }
 
+    /// Lighter sets to do before the first working set. Ticking one only marks your place.
+    @ViewBuilder private var warmUps: some View {
+        let data = studio.data
+        let entry: Entry = {
+            var e = current
+            if !e.sets.isEmpty { e.sets[0].kg = warmWeight }
+            return e
+        }()
+        let sets = data.warmUps(for:entry,in:session)
+        if !sets.isEmpty {
+            VStack(alignment:.leading,spacing:4) {
+                Text(sets.count == 1 ? "Warm-up set" : "Warm-up sets").font(.subheadline.bold())
+                Text(data.worked(ex,before:entry,in:session) ? "This area is already warm, so one lighter set is enough. It isn’t logged." : "Lighter sets before your first working set. They aren’t logged.")
+                    .font(.caption).foregroundStyle(Color.muted).fixedSize(horizontal:false,vertical:true)
+                ForEach(sets.indices,id:\.self) { i in
+                    let ticked = warmed[ex.id]?.contains(i) == true
+                    Button {
+                        if ticked { warmed[ex.id]?.remove(i) } else { warmed[ex.id,default:[]].insert(i) }
+                    } label: {
+                        HStack {
+                            VStack(alignment:.leading,spacing:2) {
+                                Text(data.setLabel(sets[i],ex)).font(.subheadline.bold())
+                                if let plates = data.plates(for:sets[i],ex) {
+                                    Text(plates).font(.caption).foregroundStyle(Color.muted)
+                                }
+                            }.multilineTextAlignment(.leading)
+                            Spacer(minLength:0)
+                            Image(systemName:ticked ? "checkmark.circle.fill" : "circle")
+                                .font(.system(size:24,weight:.medium)).foregroundStyle(ticked ? Color.berry : Color.rose.opacity(0.62))
+                                .frame(width:45)
+                        }.frame(minHeight:44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children:.combine).accessibilityAddTraits(ticked ? [.isButton,.isSelected] : .isButton)
+                    .accessibilityIdentifier("warmUp-\(i)")
+                }
+            }.panel(12,radius:18,fill:.blush)
+        }
+    }
+
     var setTable: some View {
         VStack(alignment:.leading,spacing:10) {
             if ex.gear.weighted { Text("Weight · \(ex.gear.hint)").font(.footnote.weight(.medium)).foregroundStyle(Color.muted) }
@@ -392,6 +440,13 @@ struct WorkoutView: View {
             }.toolbar { Button("Cancel") { swaps = false } }
         }.sheetTheme()
     }
+}
+
+/// What the suggested warm-up sets depend on.
+private struct WarmUpSource: Equatable {
+    var id: String
+    var kg: Double?
+    var typing: Bool
 }
 
 /// Which plates to put on each side of the bar for the next set.

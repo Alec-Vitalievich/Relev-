@@ -582,6 +582,98 @@ struct TrainingData: Codable, Equatable {
     }
 }
 
+/// Which sessions the progress chart shows.
+enum ChartSpan: String, CaseIterable {
+    case recent = "Last 12", half = "6 months", year = "Year", all = "All"
+}
+
+/// One Monday to Sunday week of saved workouts.
+struct WeekReview: Equatable {
+    struct Area: Equatable { var name: String; var sets: Int }
+    struct Best: Equatable { var id: String; var set: LoggedSet }
+    var workouts = 0
+    var sets = 0
+    /// Weight times reps, in kilograms.
+    var lifted = 0.0
+    var areas: [Area] = []
+    var bests: [Best] = []
+}
+
+extension TrainingData {
+    /// Lighter sets that lead up to the first working set. They are only a suggestion and are never logged.
+    func warmUps(for entry: Entry, in workout: Workout) -> [LoggedSet] {
+        let ex = exercise(entry.id)
+        guard ex.measure == .reps, ex.gear.weighted, ex.gear != .optional, !entry.target.finisher,
+              entry.completed.isEmpty, let kg = entry.sets.first?.kg, kg >= 5 else { return [] }
+        let goal = kg * unit.factor
+        var steps: [(part: Double, reps: Int)] = kg < 10 ? [(0.5, 8)] : [(0.5, 8), (0.75, 4)]
+        if ex.gear == .bar { steps = [(0, 8), (0.5, 6), (0.75, 3)] }
+        let size = (ex.gear == .bar ? barIncrement : increment) * unit.factor
+        var sets = [LoggedSet](), last = 0.0
+        for step in steps {
+            // Round down to a weight that can be loaded. A bar is never lighter than itself.
+            let weight = ex.gear == .bar
+                ? BarLoad(max(bar.weight, goal * step.part), bar: bar.weight, plates: bar.plates)?.total ?? 0
+                : (goal * step.part / size + 0.0001).rounded(.down) * size
+            // Leave out steps too close to the one before or to the working weight.
+            guard weight > 0, weight - last >= goal * 0.12, weight <= goal * 0.9 else { continue }
+            sets.append(LoggedSet(kg: weight / unit.factor, count: step.reps))
+            last = weight
+        }
+        return worked(ex, before: entry, in: workout) ? sets.suffix(1) : sets
+    }
+    /// True when another weighted exercise for the same area already has a checked set.
+    func worked(_ ex: Exercise, before entry: Entry, in workout: Workout) -> Bool {
+        ex.group != "Custom" && workout.entries.contains { other in
+            let earlier = exercise(other.id)
+            return other.id != entry.id && earlier.group == ex.group && earlier.gear.weighted &&
+                other.completed.contains { ($0.kg ?? 0) > 0 }
+        }
+    }
+    /// The plates for a warm-up set, or nil when the exercise doesn’t use a bar.
+    func plates(for set: LoggedSet, _ exercise: Exercise) -> String? {
+        guard exercise.gear == .bar, let kg = set.kg else { return nil }
+        return BarLoad(kg * unit.factor, bar: bar.weight, plates: bar.plates)?.text
+    }
+
+    /// Everything saved in the week that contains this date.
+    func review(_ date: Date) -> WeekReview {
+        var week = WeekReview()
+        var areas = [String: Int]()
+        for workout in weekly(date) {
+            week.workouts += 1
+            for entry in workout.entries where entry.last != nil {
+                let ex = exercise(entry.id), done = entry.completed
+                week.sets += done.count
+                areas[ex.group, default: 0] += done.count
+                guard ex.measure == .reps, ex.gear.weighted else { continue }
+                // A pair is logged per hand, and a move for each side is logged once.
+                let times = (ex.gear == .pair ? 2.0 : 1) * (ex.side ? 2 : 1)
+                week.lifted += done.reduce(0) { $0 + ($1.kg ?? 0) * Double($1.count) } * times
+            }
+            // The log runs from newest to oldest, so the first best found for an exercise is the highest.
+            let new = newBests(in: workout)
+            for entry in workout.entries where new.contains(entry.id) && !week.bests.contains(where: { $0.id == entry.id }) {
+                if let set = entry.best { week.bests.append(.init(id: entry.id, set: set)) }
+            }
+        }
+        week.areas = areas.map { .init(name: $0.key, sets: $0.value) }
+            .sorted { ($1.sets, $0.name) < ($0.sets, $1.name) }
+        return week
+    }
+
+    /// Sessions for the progress chart, oldest first. Months count back from the latest session, so a break never empties the chart.
+    func sessions(_ id: String, _ span: ChartSpan) -> [(date: Date, entry: Entry)] {
+        let all = history(id)
+        guard let latest = all.first?.date else { return [] }
+        let months = span == .half ? -6 : span == .year ? -12 : nil
+        if let months, let from = Day.calendar.date(byAdding: .month, value: months, to: Day.start(latest)) {
+            return all.filter { $0.date >= from }.reversed()
+        }
+        return (span == .recent ? Array(all.prefix(12)) : all).reversed()
+    }
+}
+
 extension TrainingData {
     // Saves from older versions don’t have newer settings, so those fall back to their defaults.
     // Add every new property here. Make new properties in the nested types optional.

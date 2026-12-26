@@ -104,6 +104,67 @@ import XCTest
         XCTAssertTrue(app.staticTexts["Each side: 20 + 2.5 + 1.25"].waitForExistence(timeout:5))
     }
 
+    func testWarmUps() {
+        launch()
+        tap(app.buttons["Switch routine"])
+        tap(app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Strength & Stability,")).firstMatch)
+        tap(app.buttons["startWorkout"])
+        tap(app.buttons["workoutList"])
+        tap(app.buttons["jump-rdl"])
+        XCTAssertTrue(app.buttons["jump-rdl"].waitForNonExistence(timeout:6))
+        XCTAssertFalse(app.buttons["warmUp-0"].exists)
+        let weight = app.textFields["weight-0"]
+        tap(weight)
+        weight.typeText("60")
+        XCTAssertFalse(app.buttons["warmUp-0"].exists)
+        if app.buttons["Done"].isHittable { app.buttons["Done"].tap() }
+        XCTAssertTrue(app.buttons["warmUp-2"].waitForExistence(timeout:5))
+        XCTAssertTrue(app.buttons["warmUp-1"].label.contains("30 kg × 6 reps"))
+        tap(app.buttons["warmUp-0"])
+        XCTAssertTrue(app.buttons["warmUp-0"].isSelected)
+        shot("WarmUps")
+        tap(app.buttons["set-0"])
+        XCTAssertTrue(app.buttons["warmUp-0"].waitForNonExistence(timeout:5))
+        // Goblet squats work the same area, so one lighter set is enough.
+        tap(app.buttons["workoutList"])
+        tap(app.buttons["jump-goblet"])
+        XCTAssertTrue(app.buttons["jump-goblet"].waitForNonExistence(timeout:6))
+        tap(weight)
+        weight.typeText("20")
+        if app.buttons["Done"].isHittable { app.buttons["Done"].tap() }
+        XCTAssertTrue(app.buttons["warmUp-0"].waitForExistence(timeout:5))
+        XCTAssertFalse(app.buttons["warmUp-1"].exists)
+        shot("OneWarmUp")
+    }
+
+    func testWeekAndLongChart() {
+        app.launchArguments = ["-UITest","-Fresh","-History"]
+        app.launch()
+        tap(app.buttons["Progress"])
+        let title = app.staticTexts["weekTitle"]
+        XCTAssertTrue(title.waitForExistence(timeout:6))
+        // Nothing is logged this week yet, so last week shows first.
+        XCTAssertEqual(title.label,"Last week")
+        shot("WeekReview")
+        tap(app.buttons["Previous week"])
+        XCTAssertEqual(title.label,"2 weeks ago")
+        tap(app.buttons["Next week"])
+        tap(app.buttons["Next week"])
+        XCTAssertEqual(title.label,"This week")
+        XCTAssertFalse(app.buttons["Next week"].isEnabled)
+        shot("EmptyWeek")
+        let count = app.staticTexts["chartCount"]
+        XCTAssertEqual(count.label,"12 of 60 sessions")
+        app.swipeUp()
+        shot("ChartRecent")
+        tap(app.buttons["Year"])
+        XCTAssertEqual(count.label,"53 of 60 sessions")
+        shot("ChartYear")
+        tap(app.buttons["All"])
+        XCTAssertEqual(count.label,"All 60 sessions")
+        shot("ChartAll")
+    }
+
     func testLibraryAndBuilder() {
         launch()
         tap(app.buttons["Library"])
