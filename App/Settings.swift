@@ -21,6 +21,7 @@ struct SettingsScreen: View {
     @AppStorage("keepAwake") private var keepAwake = true
     @AppStorage(Appearance.setting) private var appearance = Appearance.automatic
     @AppStorage(Alarm.setting) private var alerts = true
+    @AppStorage("warmUps") private var warmUps = true
     @State private var backup = false
     @State private var restore = false
     @State private var message: String?
@@ -53,6 +54,8 @@ struct SettingsScreen: View {
                     Toggle("Start rest timer automatically",isOn:$studio.data.autoRest)
                     Toggle("Alert when a timer ends",isOn:$alerts)
                     Text("Plays a sound or vibrates while Relevé is open. Allow notifications for Relevé in the Settings app to hear it when your device is locked.").font(.footnote).foregroundStyle(Color.muted)
+                    Toggle("Suggest warm-up sets",isOn:$warmUps)
+                    Text("Shows lighter sets to do before your first working set with weights.").font(.footnote).foregroundStyle(Color.muted)
                     Button("How streaks and weight targets work") { help = true }
                 }.warmRows(scheme)
                 Section("Your data") {

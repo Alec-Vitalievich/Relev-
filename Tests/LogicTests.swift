@@ -204,6 +204,83 @@ func checkCorrections() {
     precondition(Measure.reps.amount(2) == "2 reps" && Measure.sec.amount(5) == "5 sec" && Measure.min.amount(1) == "1 min")
 }
 
+/// Suggested warm-up sets, the weekly summary and the longer progress chart.
+func checkReview() {
+    var data = TrainingData()
+    func warm(_ id: String, _ kg: Double?, earlier: String? = nil) -> [String] {
+        var moves = [Move(id,3,8)]
+        if let earlier { moves.insert(Move(earlier,3,8),at:0) }
+        var w = data.begin(Routine(name:"Lift",moves:moves))
+        if earlier != nil { w.entries[0].applyLoad(20,at:0); w.entries[0].sets[0].done = true }
+        let i = w.entries.count - 1
+        w.entries[i].applyLoad(kg,at:0)
+        return data.warmUps(for:w.entries[i],in:w).map { data.setLabel($0,data.exercise(id)) }
+    }
+    precondition(warm("rdl",60) == ["20 kg × 8 reps","30 kg × 6 reps","45 kg × 3 reps"])
+    precondition(warm("rdl",62.5) == ["20 kg × 8 reps","30 kg × 6 reps","45 kg × 3 reps"])
+    // Close to the bar there is less to build up to.
+    precondition(warm("rdl",30) == ["20 kg × 8 reps"] && warm("rdl",20).isEmpty && warm("rdl",15).isEmpty)
+    precondition(warm("goblet",20) == ["10 kg × 8 reps","15 kg × 4 reps"] && warm("goblet",8) == ["4 kg × 8 reps"])
+    precondition(warm("goblet",4).isEmpty && warm("goblet",nil).isEmpty && warm("bug",nil).isEmpty && warm("reverse",20).isEmpty)
+    // One set is enough once the same area has been trained.
+    precondition(warm("rdl",60,earlier:"goblet") == ["45 kg × 3 reps"] && warm("press",20,earlier:"goblet").count == 2)
+    data.unit = .lb
+    data.fitSteps()
+    precondition(warm("rdl",Mass.lb.parse("135")) == ["45 lb × 8 reps","65 lb × 6 reps","100 lb × 3 reps"])
+    precondition(warm("goblet",Mass.lb.parse("35")) == ["17.5 lb × 8 reps","25 lb × 4 reps"])
+    data = TrainingData()
+    var set = data.begin(Routine(name:"Lift",moves:[Move("rdl",3,8)]))
+    set.entries[0].applyLoad(60,at:0)
+    precondition(data.plates(for:data.warmUps(for:set.entries[0],in:set)[1],data.exercise("rdl")) == "Each side: 5")
+    set.entries[0].sets[0].done = true
+    precondition(data.warmUps(for:set.entries[0],in:set).isEmpty)
+    // Every suggestion climbs, stays under the working weight and can be loaded.
+    for unit in Mass.allCases {
+        data.unit = unit
+        data.fitSteps()
+        for id in ["rdl","goblet"] {
+            for n in 1...400 {
+                var w = data.begin(Routine(name:"Lift",moves:[Move(id,3,8)]))
+                w.entries[0].applyLoad(Double(n) / unit.factor,at:0)
+                let loads = data.warmUps(for:w.entries[0],in:w).map { $0.kg! * unit.factor }
+                precondition(loads == loads.sorted() && Set(loads).count == loads.count && loads.allSatisfy { $0 > 0 && $0 < Double(n) })
+                if id == "rdl" { precondition(loads.allSatisfy { BarLoad($0,bar:data.bar.weight,plates:data.bar.plates)?.exact == true }) }
+            }
+        }
+    }
+
+    data = TrainingData()
+    let monday = Day.monday(Day.calendar.date(from:DateComponents(year:2026,month:3,day:18,hour:12))!)
+    func save(_ day: Int, _ sets: [(String, Double?, Int)]) {
+        var w = data.begin(Routine(name:"Mix",moves:sets.map { Move($0.0,2,8) }),on:Day.plus(day,monday).addingTimeInterval(3600))
+        for i in sets.indices { w.entries[i].sets = Array(repeating:LoggedSet(kg:sets[i].1,count:sets[i].2,done:true),count:2) }
+        data.save(w)
+    }
+    precondition(data.review(monday) == WeekReview())
+    save(-1,[("goblet",20,8)])
+    save(0,[("goblet",22,8),("bug",nil,8)])
+    save(6,[("goblet",24,8),("press",10,8),("row",10,8)])
+    save(7,[("goblet",30,8)])
+    let week = data.review(Day.plus(3,monday))
+    precondition(week.workouts == 2 && week.sets == 10)
+    // Both hands of a pair and both sides count: 352 + 384 + 320 + 320.
+    precondition(week.lifted == 1376)
+    precondition(week.areas == [.init(name:"Legs",sets:4),.init(name:"Upper body",sets:4),.init(name:"Core",sets:2)])
+    // The higher of two bests is listed once. A first session isn’t a best.
+    precondition(week.bests == [.init(id:"goblet",set:LoggedSet(kg:24,count:8,done:true))])
+    precondition(data.review(Day.plus(-1,monday)).workouts == 1 && data.review(Day.plus(7,monday)).lifted == 480)
+
+    precondition(ChartSpan.allCases.allSatisfy { data.sessions("plank",$0).isEmpty })
+    data.log = []
+    for week in 0..<100 { save(-7 * week,[("goblet",Double(100 - week),8)]) }
+    func count(_ span: ChartSpan) -> Int { data.sessions("goblet",span).count }
+    precondition(count(.recent) == 12 && count(.half) == 26 && count(.year) == 53 && count(.all) == 100)
+    for span in ChartSpan.allCases {
+        let dates = data.sessions("goblet",span).map(\.date)
+        precondition(dates == dates.sorted() && dates.last == data.log[0].date)
+    }
+}
+
 @main enum LogicTests {
     static func main() throws {
         BackupTests.run()
@@ -360,7 +437,8 @@ func checkCorrections() {
         try checkSaves()
         checkPlates()
         checkCorrections()
+        checkReview()
         try checkLook()
-        print("Passed routine, circuit, load, history, unit, persistence, older save, streak, personal best, plate, correction and colour checks.")
+        print("Passed warm-up, weekly summary, chart range, routine, circuit, load, history, unit, persistence, older save, streak, personal best, plate, correction and colour checks.")
     }
 }

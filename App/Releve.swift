@@ -50,7 +50,9 @@ enum SectionTab: String, CaseIterable {
             #if DEBUG
             if CommandLine.arguments.contains("-UITest") && CommandLine.arguments.contains("-Fresh") {
                 UserDefaults.standard.removeObject(forKey: Appearance.setting)
+                UserDefaults.standard.removeObject(forKey: "warmUps")
                 LookStore.shared.look = AppLook()
+                if CommandLine.arguments.contains("-History") { addHistory() }
                 return
             }
             #endif
@@ -64,6 +66,22 @@ enum SectionTab: String, CaseIterable {
             errorText = "Couldn’t read the saved log. Saving is disabled to protect your file. If you have a backup, import it in Settings. \(error.localizedDescription)"
         }
     }
+
+    #if DEBUG
+    /// Sixty weeks of made-up sessions for the interface tests.
+    private func addHistory() {
+        var sample = data
+        let routine = Routine(name: "Sample", moves: [Move("goblet", 3, 8), Move("bug", 3, 8)])
+        for week in (0..<60).reversed() {
+            var workout = sample.begin(routine, on: Day.plus(-7 * week - 7, .now))
+            for i in workout.entries.indices {
+                workout.entries[i].sets = Array(repeating: LoggedSet(kg: i == 0 ? Double(10 + (60 - week) / 4) : nil, count: 8, done: true), count: 3)
+            }
+            sample.save(workout)
+        }
+        data = sample
+    }
+    #endif
 
     private func persist() {
         guard writable else { return }

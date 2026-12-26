@@ -14,6 +14,7 @@ struct ProgressScreen: View {
     @State private var guide: Move?
     @State private var explore: String?
     @State private var help = false
+    @State private var span = ChartSpan.recent
     private var data: TrainingData { studio.data }
     private var today: Date { studio.today }
     private var planDays: [Routine] {
@@ -40,7 +41,10 @@ struct ProgressScreen: View {
                     Divider().frame(height:48)
                     stat("checkmark.seal.fill",data.log.count,"Workouts")
                 }.panel(13,fill:.blush)
-                if !data.log.isEmpty { chart }
+                if !data.log.isEmpty {
+                    WeekReviewCard()
+                    chart
+                }
                 VStack(alignment:.leading,spacing:7) {
                     Text("Weekly weight plan").display(25)
                     Text("Your next session for each routine. Targets update when you save a workout.").font(.subheadline).foregroundStyle(Color.muted)
@@ -107,7 +111,9 @@ struct ProgressScreen: View {
         let ids = Set(data.log.flatMap { $0.entries.filter { $0.last != nil }.map(\.id) })
         let options = data.library.filter { ids.contains($0.id) }.sorted { $0.name < $1.name }
         let movement = options.first(where:{ $0.id == explore }) ?? options.first(where:{ $0.gear.weighted }) ?? options.first ?? Catalog.unknown
-        let series = Array(data.history(movement.id).prefix(12).reversed())
+        let total = data.history(movement.id).count
+        // A short history fits on the chart whole, so there is nothing to choose.
+        let series = data.sessions(movement.id,total > 12 ? span : .all)
         let unit = movement.gear.weighted ? data.unit.rawValue : movement.measure.rawValue
         return VStack(alignment:.leading,spacing:12) {
             Menu {
@@ -133,16 +139,28 @@ struct ProgressScreen: View {
                     Text(best.date.formatted(date:.abbreviated,time:.omitted)).font(.caption).foregroundStyle(Color.muted)
                 }.accessibilityElement(children:.combine).accessibilityIdentifier("bestSet")
             }
+            if total > 12 {
+                Picker("Sessions on the chart",selection:$span) {
+                    ForEach(ChartSpan.allCases,id:\.self) { Text($0.rawValue).tag($0) }
+                }.pickerStyle(.segmented)
+                Text(series.count == total ? "All \(total) sessions" : "\(series.count) of \(total) sessions")
+                    .font(.caption).foregroundStyle(Color.muted).accessibilityIdentifier("chartCount")
+            }
             Chart(series.indices,id:\.self) { n in
                 let item = series[n]
                 let v = item.entry.last?.kg.map { $0 * data.unit.factor } ?? Double(item.entry.last?.count ?? 0)
                 LineMark(x:.value("Date",item.date),y:.value(unit,v)).foregroundStyle(Color.rose)
-                PointMark(x:.value("Date",item.date),y:.value(unit,v)).foregroundStyle(Color.berry)
+                // Dots would cover the line in a long history.
+                if series.count <= 40 {
+                    PointMark(x:.value("Date",item.date),y:.value(unit,v)).foregroundStyle(Color.berry)
+                }
             }.chartXAxis {
                 let dates = series.map(\.date).uniquedDates
+                let years = Set(dates.map { Day.calendar.component(.year,from:$0) }).count > 1
+                let day = Date.FormatStyle.dateTime.month(.abbreviated).day()
                 AxisMarks(values:dates) { mark in
                     // The last date sits to the left of its line, as there is no room on the right.
-                    AxisValueLabel(format:.dateTime.month(.abbreviated).day(),
+                    AxisValueLabel(format:years ? day.year() : day,
                                    anchor:dates.count == 1 ? .top : mark.index == 0 ? .topLeading : .topTrailing,
                                    collisionResolution:.disabled)
                 }
@@ -150,6 +168,71 @@ struct ProgressScreen: View {
             Button("View set history") { guide = data.prescription(movement.id) }
                 .font(.subheadline.bold()).foregroundStyle(Color.berry)
         }.panel()
+    }
+}
+
+/// Totals, areas trained and new bests for one week, with arrows to look back.
+struct WeekReviewCard: View {
+    @Environment(Studio.self) var studio
+    @State private var back: Int?
+    var body: some View {
+        let data = studio.data
+        let monday = Day.monday(studio.today)
+        // Until this week has a workout, start on last week.
+        let shown = back ?? (data.weekly(monday).isEmpty && !data.weekly(Day.plus(-7,monday)).isEmpty ? 1 : 0)
+        let start = Day.plus(-7*shown,monday)
+        let week = data.review(start), before = data.review(Day.plus(-7,start))
+        let oldest = data.log.last.map { Day.monday($0.date) } ?? monday
+        VStack(alignment:.leading,spacing:14) {
+            HStack {
+                arrow("chevron.left","Previous week",enabled:start > oldest) { back = shown+1 }
+                Spacer(minLength:0)
+                VStack(spacing:3) {
+                    Text(shown == 0 ? "This week" : shown == 1 ? "Last week" : "\(shown) weeks ago").display(21)
+                        .accessibilityIdentifier("weekTitle")
+                    Text((start..<Day.plus(6,start)).formatted(.interval.month(.abbreviated).day())).font(.caption).foregroundStyle(Color.muted)
+                }
+                Spacer(minLength:0)
+                arrow("chevron.right","Next week",enabled:shown > 0) { back = shown-1 }
+            }
+            HStack(alignment:.top,spacing:14) {
+                total("\(week.workouts)",week.workouts == 1 ? "Workout" : "Workouts","\(before.workouts)")
+                total("\(week.sets)",week.sets == 1 ? "Set" : "Sets","\(before.sets)")
+                total(weight(week.lifted),"\(data.unit.rawValue) lifted",weight(before.lifted))
+            }
+            if week.workouts == 0 {
+                Text("No workouts saved.").font(.subheadline).foregroundStyle(Color.muted)
+            } else {
+                Text(week.areas.map { "\($0.name) \($0.sets)" }.joined(separator:"  ·  "))
+                    .font(.subheadline).foregroundStyle(Color.muted).fixedSize(horizontal:false,vertical:true)
+                    .accessibilityLabel("Sets by area: " + week.areas.map { "\($0.name) \($0.sets)" }.joined(separator:", "))
+            }
+            if !week.bests.isEmpty {
+                Divider()
+                Text(week.bests.count == 1 ? "New best" : "\(week.bests.count) new bests").smallLabel()
+                ForEach(week.bests,id:\.id) { best in
+                    let ex = data.exercise(best.id)
+                    HStack(alignment:.firstTextBaseline) {
+                        Label(ex.name,systemImage:"star.fill").font(.subheadline)
+                        Spacer(minLength:8)
+                        Text(data.setLabel(best.set,ex)).font(.subheadline.bold()).multilineTextAlignment(.trailing)
+                    }.accessibilityElement(children:.combine)
+                }
+            }
+        }.panel()
+    }
+    private func weight(_ kg: Double) -> String { Int((kg * studio.data.unit.factor).rounded()).formatted() }
+    private func total(_ value: String, _ title: String, _ before: String) -> some View {
+        VStack(spacing:4) {
+            Text(value).display(25).lineLimit(1).minimumScaleFactor(0.6)
+            Text(title).font(.caption.bold())
+            Text("Week before: \(before)").font(.caption2).foregroundStyle(Color.muted)
+        }.lineLimit(1).minimumScaleFactor(0.7).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .frame(maxWidth:.infinity).accessibilityElement(children:.combine)
+    }
+    private func arrow(_ icon: String, _ name: String, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action:action) { Image(systemName:icon).iconButton(36) }
+            .disabled(!enabled).opacity(enabled ? 1 : 0.4).accessibilityLabel(name)
     }
 }
 
