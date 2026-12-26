@@ -13,7 +13,7 @@ extension Color {
     static var blush: Color { Color(light: 0xFFF0F4, dark: 0x362029) }
     static var edge: Color { Color(light: 0xF4DFE6, dark: 0x5A3745) }
     static var shade: Color { Color(light: 0x412130, dark: 0x000000) }
-    // The exercise figures have dark hair and clothes, so they stay on a light tile.
+    // The dancer is drawn for light paper, so the figures stay on a light tile.
     static var tile: Color { Color(light: 0xFFF0F4, dark: 0xF3D9E1) }
 }
 
@@ -175,9 +175,9 @@ struct CoverShade: View {
                 Color.paper.opacity(0.12)
                 LinearGradient(stops: [
                     .init(color: dark, location: 0),
-                    .init(color: dark.opacity(0.95), location: 0.5),
+                    .init(color: dark.opacity(0.95), location: 0.4),
                     // Larger text can reach across the painting.
-                    .init(color: dark.opacity(textSize > .xLarge ? 0.85 : 0), location: 0.86)
+                    .init(color: dark.opacity(textSize > .xLarge ? 0.7 : 0), location: 0.64)
                 ], startPoint: .leading, endPoint: .trailing)
             }
         } else {
@@ -237,29 +237,3 @@ struct SearchBox: View {
         }.padding(.horizontal,15).frame(minHeight:48).panel(0, radius:16)
     }
 }
-
-struct Bow: View {
-    var body: some View {
-        let rose = Color.rose
-        Canvas { c, size in
-            c.scaleBy(x: size.width/48, y: size.height/42)
-            for i in [-1,1] {
-                var ctx = c
-                ctx.translateBy(x: 24, y: 16)
-                ctx.scaleBy(x: CGFloat(i), y: 1)
-                var ribbon = Path()
-                ribbon.move(to: .zero)
-                ribbon.addCurve(to: .init(x:21,y:-6), control1: .init(x:13,y:-15), control2: .init(x:22,y:-16))
-                ribbon.addCurve(to: .zero, control1: .init(x:21,y:5), control2: .init(x:13,y:3))
-                ribbon.addCurve(to:.init(x:16,y:22),control1:.init(x:10,y:2),control2:.init(x:3,y:19))
-                ctx.stroke(ribbon,with:.color(rose),style:.init(lineWidth:2.8,lineCap:.round))
-                var extra = Path()
-                extra.move(to:.zero)
-                extra.addQuadCurve(to:.init(x:19,y:-1),control:.init(x:10,y:-6))
-                ctx.stroke(extra,with:.color(rose),lineWidth:1.3)
-            }
-            c.fill(Path(roundedRect:CGRect(x:20,y:12,width:8,height:9),cornerRadius:3), with:.color(rose))
-        }.frame(width: 37,height: 33).rotationEffect(.degrees(-9)).accessibilityHidden(true)
-    }
-}
-

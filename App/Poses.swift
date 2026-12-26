@@ -41,7 +41,6 @@ struct Pose {
     let floor: CGFloat = 188
     var mat = false
     var machine = ""
-    var scalp: Point { headLevel ? shoulder + Point(-21, 0) : shoulder + (shoulder - hip).unit * 20 }
 
     mutating func faceFront(stance: CGFloat = 15) {
         front = true
@@ -127,7 +126,8 @@ struct Pose {
         case "press", "curl", "lateral":
             faceFront()
             if id == "press" {
-                arm = on ? Limb(121, 19, 120, -6) : Limb(138, 57, 138, 32)
+                // Wide enough to go round the dancer’s big head.
+                arm = on ? Limb(145, 26, 141, -14) : Limb(143, 60, 144, 34)
             } else if id == "curl" {
                 if on { arm = Limb(119, 71, 126, 48) }
             } else if on { arm = Limb(143, 50, 168, 46) }
@@ -304,6 +304,37 @@ struct Pose {
                 arm = on ? back : forward
                 backArm = on ? forward : back
             }
+        // These aren’t exercises. The dancer does them on covers and between sets.
+        case "arabesque":
+            ballet = true
+            hip = Point(96, 88); shoulder = Point(90, 41)
+            leg = Limb(97, 128, 98, 168); foot = Point(1, 16)
+            backLeg = Limb(136, 80, 174, 62); backFoot = Point(13, -7)
+            arm = Limb(62, 32, 38, 20)
+            backArm = Limb(118, 52, 142, 60)
+        case "fifth":
+            faceFront(stance: 6)
+            ballet = true
+            leg = Limb(104, 126, 101, 168); backLeg = Limb(97, 126, 98, 168)
+            foot = Point(4, 16); backFoot = Point(-4, 16)
+            hip.y -= 12; shoulder.y -= 12
+            arm = Limb(149, 2, 126, -44); backArm = arm.mirror
+        case "cheer":
+            faceFront()
+            hip.y -= 12; shoulder.y -= 12
+            leg = Limb(121, 119, 112, 153); foot = Point(10, 8)
+            backLeg = Limb(80, 122, 74, 158); backFoot = Point(-10, 8)
+            arm = Limb(134, 22, 154, -8); backArm = arm.mirror
+        case "wave":
+            faceFront(stance: 8)
+            arm = Limb(135, 40, 152, 14)
+            backArm = Limb(76, 68, 86, 90)
+        case "sit":
+            mat = true
+            hip = Point(84, 174); shoulder = Point(80, 126)
+            leg = Limb(118, 160, 154, 181); backLeg = Limb(116, 154, 148, 180)
+            foot = Point(6, -13); backFoot = foot
+            arm = Limb(88, 152, 112, 158); backArm = Limb(94, 148, 114, 154)
         case "front":
             ballet = true
             leg = on ? Limb(126, 132, 149, 169) : Limb(102, 137, 104, 180)
@@ -351,24 +382,50 @@ struct Pose {
                 arm = Limb(131, s.y+20, 110, s.y+35)
                 backArm = arm.mirror
             }
-            if id == "hold" && on { arm = Limb(125, 24, 106, 5) }
+            if id == "hold" && on { arm = Limb(143, 20, 120, -24) }
         }
+    }
+
+    /// How much smaller the head’s drawing gets.
+    static let headScale: CGFloat = 0.28
+    /// Where the chin is, and how far the head leans. The face always looks at you.
+    var head: (chin: Point, turn: CGFloat, middle: Point) {
+        let up = headLevel ? Point(-1, 0) : (shoulder - hip).unit
+        let lean = atan2(up.x, -up.y)
+        var chin = shoulder + up * 7
+        var turn = lean * 0.45
+        if lean < -1.2 {            // On the back or a side.
+            chin = shoulder + up * 5
+            turn = lean * 0.8
+        } else if lean > 1.2 {      // On hands and knees, or in a plank.
+            chin = shoulder + up * 9 + Point(1, -3)
+            turn = 0.42
+        }
+        var middle = chin + Point(sin(turn), -cos(turn)) * (135 * Pose.headScale)
+        // The head stays above the floor.
+        let low = middle.y + (abs(34 * sin(turn)) + abs(26 * cos(turn))) * Pose.headScale * 5
+        if low > 187 {
+            chin.y -= low - 187
+            middle.y -= low - 187
+        }
+        return (chin, turn, middle)
     }
 
     var frame: CGRect {
-        var points = [scalp+Point(-17,-19),scalp+Point(17,16),
-                      leg.joint, backLeg.joint, leg.end+foot, backLeg.end+backFoot,
-                      arm.joint, arm.end, backArm.joint, backArm.end, hip, shoulder]
-        if let bench {
-            points += [Point(bench.0, bench.1), Point(bench.0+bench.2, bench.1)]
+        let (_, turn, face) = head
+        let bun = face + Point(sin(turn), -cos(turn)) * 45
+        var points = [bun+Point(-12,-10),bun+Point(12,10),face+Point(-46,-36),face+Point(46,36),leg.end+foot,backLeg.end+backFoot]
+        for limb in [leg, backLeg, arm, backArm] {
+            for joint in [limb.joint, limb.end] { points += [joint+Point(-7,0), joint+Point(7,0)] }
         }
+        points += [arm.end-Point(0,8), backArm.end-Point(0,8)]
+        if let bench { points += [Point(bench.0, bench.1), Point(bench.0+bench.2, bench.1)] }
         if let bar { points += [bar+Point(-15,-15),bar+Point(15,15)] }
         for w in weights { points += [w+Point(-13,-13), w+Point(13,13)] }
-        if machine == "ski" { points.append(Point(172, 0)) }
-        if machine == "elliptical" { points.append(Point(180, 40)) }
-        let left = points.map(\.x).min()! - 12, right = points.map(\.x).max()! + 12
-        let top = points.map(\.y).min()! - 9
-        return CGRect(x: left, y: top, width: right-left, height: floor+9-top)
+        if machine == "ski" { points.append(Point(178, -3)) }
+        if machine == "elliptical" { points += [Point(182, 40), Point(30, 100)] }
+        let left = points.map(\.x).min()! - 5, right = points.map(\.x).max()! + 5
+        let top = points.map(\.y).min()! - 5
+        return CGRect(x: left, y: top, width: right-left, height: floor+7-top)
     }
 }
-

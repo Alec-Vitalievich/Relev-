@@ -57,7 +57,9 @@ struct LibraryView: View {
                     }
                 }.padding(.bottom,25)
                 if results.isEmpty {
-                    ContentUnavailableView("No exercises found",systemImage:"magnifyingglass",description:Text("Change the filter or add your own exercise with +."))
+                    ContentUnavailableView {
+                        VStack(spacing:12) { Figure(picture:"wave").frame(width:120,height:140); Text("No exercises found") }
+                    } description: { Text("Change the filter or add your own exercise with +.") }
                 }
             }.scrollDismissesKeyboard(.immediately)
         }

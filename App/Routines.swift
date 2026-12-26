@@ -24,8 +24,8 @@ struct RoutinesView: View {
                                 }.frame(maxWidth:.infinity,minHeight:119,alignment:.leading).padding(17)
                                 .background {
                                     GeometryReader { geo in
-                                        Image(r.cover).resizable().scaledToFill().frame(width:geo.size.width,height:geo.size.height,alignment:.topTrailing).clipped()
-                                            .overlay(CoverShade(light:[Color(hex: 0xFCE4EB),Color(hex: 0xFCE4EB).opacity(0.9),.clear],end:0.78,dark:Color(hex: 0x472735)))
+                                        RoutineCover(name:r.cover).frame(width:geo.size.width,height:geo.size.height)
+                                            .overlay(CoverShade(light:[Color(hex: 0xFCE4EB),Color(hex: 0xFCE4EB).opacity(0.9),.clear],end:0.66,dark:Color(hex: 0x472735)))
                                     }
                                 }
                             }.accessibilityIdentifier("routine-\(r.name)")
@@ -83,7 +83,7 @@ struct RoutineChooser: View {
             List(studio.data.routines) { r in
                 Button { dismiss(); pick(r) } label: {
                     HStack(spacing:14) {
-                        Image(r.cover).resizable().scaledToFill().frame(width:62,height:66,alignment:.trailing).clipped().clipShape(RoundedRectangle(cornerRadius:12))
+                        RoutineCover(name:r.cover).frame(width:62,height:66).clipShape(RoundedRectangle(cornerRadius:12))
                         VStack(alignment:.leading,spacing:6) {
                             Text(r.name).font(.headline)
                             Text("\(r.schedule) · \(counted(r.moves.count,"exercise"))").font(.footnote).foregroundStyle(Color.muted)
@@ -118,7 +118,7 @@ struct RoutineEditor: View {
                     HStack(spacing:9) {
                         ForEach(Catalog.covers,id:\.self) { cover in
                             Button { routine.cover = cover } label: {
-                                Image(cover).resizable().aspectRatio(1.5,contentMode:.fit).clipShape(RoundedRectangle(cornerRadius:10))
+                                RoutineCover(name:cover).aspectRatio(1.5,contentMode:.fit).clipShape(RoundedRectangle(cornerRadius:10))
                                     .overlay(RoundedRectangle(cornerRadius:10).strokeBorder(routine.cover == cover ? Color.berry : .clear,lineWidth:2.4))
                             }.buttonStyle(.plain).accessibilityLabel(cover + " cover")
                                 .accessibilityAddTraits(routine.cover == cover ? .isSelected : [])

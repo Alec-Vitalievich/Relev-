@@ -325,6 +325,45 @@ import XCTest
         shot("RoseAgain")
     }
 
+    func testDancer() {
+        launch()
+        shot("DancerToday")
+        tap(app.buttons["My dancer"])
+        shot("DancerHair")
+        tap(app.buttons["Style-Buns"])
+        XCTAssertTrue(app.buttons["Style-Buns"].isSelected)
+        for part in ["Face","Eyes","Extras"] {
+            tap(app.buttons[part])
+            shot("Dancer" + part)
+        }
+        tap(app.buttons["Clothes"])
+        tap(app.buttons["Outfit-Tutu"].firstMatch)
+        shot("DancerClothes")
+        tap(app.buttons["Done"])
+        XCTAssertTrue(app.buttons["surpriseDancer"].waitForNonExistence(timeout:6))
+        shot("DancerChanged")
+        app.terminate()
+        launch(false)
+        tap(app.buttons["Settings"])
+        tap(app.buttons["dancerSettings"])
+        XCTAssertTrue(app.buttons["Style-Buns"].waitForExistence(timeout:6))
+        XCTAssertTrue(app.buttons["Style-Buns"].isSelected)
+        tap(app.buttons["surpriseDancer"])
+        shot("DancerSurprise")
+    }
+
+    /// Figures for every exercise scroll past, for a look at the drawings and the speed.
+    func testDancerLibrary() {
+        launch()
+        tap(app.buttons["Library"])
+        for page in 1...8 {
+            shot("Library\(page)")
+            app.swipeUp()
+        }
+        tap(app.buttons["Calendar"])
+        shot("RestDay")
+    }
+
     func testTablet() throws {
         try XCTSkipUnless(UIDevice.current.userInterfaceIdiom == .pad)
         XCUIDevice.shared.orientation = .portrait

@@ -59,6 +59,17 @@ func checkLook() throws {
     precondition(unknown.theme == .original && unknown.text == .book && unknown.custom == nil && unknown.size == .standard)
 }
 
+func checkDancer() throws {
+    for _ in 0..<200 {
+        let one = Dancer.surprise()
+        let copy = try JSONDecoder().decode(Dancer.self, from: JSONEncoder().encode(one))
+        precondition(copy == one)
+    }
+    // A look from another version keeps what this one knows.
+    let other = try JSONDecoder().decode(Dancer.self, from: Data(#"{"hair":"mohawk","skin":6042662,"face":9,"mouth":"cat"}"#.utf8))
+    precondition(other.hair == .ballet && other.skin == 6042662 && other.face == 0 && other.mouth == .cat && other.tie == nil)
+}
+
 func checkPlates() {
     func load(_ weight: Double,_ setup: BarSetup = .kg) -> BarLoad? { BarLoad(weight,bar:setup.weight,plates:setup.plates) }
     precondition(load(72.5)?.side == [25,1.25] && load(72.5)?.exact == true && load(72.5)?.total == 72.5)
@@ -439,6 +450,7 @@ func checkReview() {
         checkCorrections()
         checkReview()
         try checkLook()
+        try checkDancer()
         print("Passed warm-up, weekly summary, chart range, routine, circuit, load, history, unit, persistence, older save, streak, personal best, plate, correction and colour checks.")
     }
 }
