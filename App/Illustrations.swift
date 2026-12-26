@@ -71,6 +71,8 @@ struct RoutineCover: View {
                     .resizable().frame(width: place.width, height: place.height)
                     .offset(x: size.width - size.height * 0.38 - (pose.hip.x - frame.minX) * scale, y: size.height * 0.98 - place.height)
             }.frame(width: size.width, height: size.height, alignment: .topLeading).clipped()
+                // Clipping hides what sticks out, but it would still catch taps meant for the buttons around it.
+                .contentShape(Rectangle())
         }.accessibilityHidden(true)
     }
 }
