@@ -74,6 +74,7 @@ struct CalendarScreen: View {
                 Spacer()
                 Text("\(total) \(total == 1 ? "workout" : "workouts")").bold()
             }.font(.caption).foregroundStyle(Color.muted)
+                .lineLimit(1).minimumScaleFactor(0.7).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }.panel(14)
     }
     func dayButton(_ d: Date) -> some View {

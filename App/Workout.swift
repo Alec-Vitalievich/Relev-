@@ -412,6 +412,7 @@ struct WorkoutView: View {
             change()
         } label: {
             Label(title,systemImage:icon).font(.footnote.bold()).foregroundStyle(Color.berry)
+                .lineLimit(1).minimumScaleFactor(0.7).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
                 .padding(.horizontal,6).frame(minHeight:40).contentShape(Rectangle())
         }.buttonStyle(.plain).disabled(!enabled).opacity(enabled ? 1 : 0.35)
     }
