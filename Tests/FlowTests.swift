@@ -6,8 +6,8 @@ import XCTest
     override func setUpWithError() throws {
         continueAfterFailure = false
     }
-    func launch(_ fresh: Bool = true) {
-        app.launchArguments = fresh ? ["-UITest", "-Fresh"] : ["-UITest"]
+    func launch(_ fresh: Bool = true, _ more: [String] = []) {
+        app.launchArguments = (fresh ? ["-UITest", "-Fresh"] : ["-UITest"]) + more
         app.launch()
         XCTAssertTrue(app.buttons["startWorkout"].waitForExistence(timeout:12))
     }
@@ -193,6 +193,68 @@ import XCTest
         launch(false)
         tap(app.buttons["startWorkout"])
         XCTAssertTrue(app.staticTexts["Biceps curl"].waitForExistence(timeout:6))
+    }
+
+    /// Runs after testLogAndResume of the published version, which leaves a saved workout and one in progress.
+    func testUpdateKeepsLog() throws {
+        try XCTSkipUnless(ProcessInfo.processInfo.environment["UPDATED"] != nil)
+        launch(false)
+        shot("UpdatedToday")
+        tap(app.buttons["Calendar"])
+        tap(app.buttons["savedWorkout"])
+        XCTAssertTrue(app.staticTexts["12.5 kg × 8 reps"].waitForExistence(timeout:5))
+        shot("UpdatedWorkout")
+        tap(app.buttons["Done"])
+        tap(app.buttons["Today"])
+        tap(app.buttons["startWorkout"])
+        XCTAssertTrue(app.staticTexts["Goblet squat"].waitForExistence(timeout:6))
+        XCTAssertEqual(app.textFields["weight-0"].value as? String,"12.5")
+        tap(app.buttons["set-0"])
+        tap(app.buttons["Save for later"])
+        app.terminate()
+        launch(false)
+        tap(app.buttons["startWorkout"])
+        XCTAssertTrue(app.buttons["set-0"].waitForExistence(timeout:6))
+        XCTAssertEqual(app.buttons["set-0"].label,"Undo set 1")
+        shot("UpdatedDraft")
+    }
+
+    func testLargestText() {
+        launch(true,["-UIPreferredContentSizeCategoryName","UICTContentSizeCategoryAccessibilityXXXL"])
+        tap(app.buttons["Switch routine"])
+        tap(app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Strength & Stability,")).firstMatch)
+        tap(app.buttons["startWorkout"])
+        tap(app.buttons["set-0"])
+        shot("LargeWorkout")
+        app.swipeUp()
+        shot("LargeSets")
+        tap(app.buttons["Save for later"])
+        tap(app.buttons["Calendar"])
+        shot("LargeCalendar")
+        tap(app.buttons["Today"].firstMatch)
+        tap(app.buttons["startWorkout"])
+        tap(app.buttons["finishWorkout"])
+        tap(app.buttons["Save workout"])
+        XCTAssertTrue(app.buttons["leaveFinish"].waitForExistence(timeout:6))
+        shot("LargeFinish")
+    }
+
+    func testCommaWeights() {
+        launch(true,["-AppleLocale","de_DE"])
+        tap(app.buttons["Switch routine"])
+        tap(app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Strength & Stability,")).firstMatch)
+        tap(app.buttons["startWorkout"])
+        tap(app.buttons["workoutList"])
+        tap(app.buttons["jump-rdl"])
+        XCTAssertTrue(app.buttons["jump-rdl"].waitForNonExistence(timeout:6))
+        let weight = app.textFields["weight-0"]
+        reveal(weight)
+        tap(weight)
+        weight.typeText("62,5")
+        if app.buttons["Done"].isHittable { app.buttons["Done"].tap() }
+        XCTAssertEqual(app.textFields["weight-1"].value as? String,"62,5")
+        XCTAssertTrue(app.staticTexts["Each side: 20 + 1,25"].waitForExistence(timeout:5))
+        shot("CommaWeights")
     }
 
     func testHoldTimer() {

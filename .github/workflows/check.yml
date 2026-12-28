@@ -2,6 +2,10 @@ name: Check changes
 # Runs only when started by hand from the Actions tab.
 on:
   workflow_dispatch:
+    inputs:
+      tests:
+        description: Interface tests to run, with spaces between them. Leave empty for all.
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -11,25 +15,66 @@ jobs:
   build:
     runs-on: macos-26
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [package, screens, update]
+    env:
+      TESTS: ${{ inputs.tests }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Test and build unsigned IPA
+      # The published version, to test updating over what it saved.
+      - uses: actions/checkout@v6
+        if: matrix.part == 'update'
+        with:
+          ref: main
+          path: published
+          persist-credentials: false
+      - name: Choose Xcode and an iPhone
         run: |
           set -eo pipefail
-          export DEVELOPER_DIR="$(find /Applications -maxdepth 1 -name 'Xcode_[0-9]*.app' | grep -E '/Xcode_[0-9.]+[.]app$' | sort -V | tail -1)/Contents/Developer"
+          xcode="$(find /Applications -maxdepth 1 -name 'Xcode_[0-9]*.app' | grep -E '/Xcode_[0-9.]+[.]app$' | sort -V | tail -1)/Contents/Developer"
+          echo "DEVELOPER_DIR=$xcode" >> "$GITHUB_ENV"
+          export DEVELOPER_DIR="$xcode"
           xcodebuild -version
+          if [ "${{ matrix.part }}" != package ]; then
+            phones="$(xcrun simctl list devices available | grep -E '^ +iPhone')"
+            device="$( (echo "$phones" | grep -E 'iPhone 17 \(' || echo "$phones") | tail -1 | grep -oE '[0-9A-F-]{36}')"
+            echo "DEVICE=$device" >> "$GITHUB_ENV"
+            xcrun simctl bootstatus "$device" -b
+          fi
+      - name: Test and build unsigned IPA
+        if: matrix.part == 'package'
+        run: |
+          set -eo pipefail
           swiftc App/AppLook.swift App/Dancer.swift App/Domain.swift App/Catalog.swift App/BackupLog.swift Tests/BackupTests.swift Tests/LogicTests.swift -o "$RUNNER_TEMP/checks"
           "$RUNNER_TEMP/checks"
           python3 release.py build
       - name: Use the app in an iPhone simulator
+        if: matrix.part == 'screens'
         run: |
           set -eo pipefail
-          device="$(xcrun simctl list devices available | grep -E '^ +iPhone' | tail -1 | grep -oE '[0-9A-F-]{36}')"
-          xcodebuild test -project Releve.xcodeproj -scheme Releve -destination "id=$device" CODE_SIGNING_ALLOWED=NO -resultBundlePath "$RUNNER_TEMP/screens.xcresult" | grep -E 'error:|Test Case|Executed|\*\*'
+          only=()
+          for name in $TESTS; do only+=("-only-testing:FlowTests/FlowTests/$name"); done
+          xcodebuild test -project Releve.xcodeproj -scheme Releve -destination "id=$DEVICE" CODE_SIGNING_ALLOWED=NO -resultBundlePath "$RUNNER_TEMP/screens.xcresult" "${only[@]}" | grep -E 'error:|Test Case|Executed|\*\*'
+      - name: Update over the published version
+        if: matrix.part == 'update'
+        run: |
+          set -eo pipefail
+          # The published app saves a workout and leaves another in progress.
+          (cd published && xcodebuild test -project Releve.xcodeproj -scheme Releve -destination "id=$DEVICE" CODE_SIGNING_ALLOWED=NO -derivedDataPath "$RUNNER_TEMP/old" -only-testing:FlowTests/FlowTests/testLogAndResume | grep -E 'error:|Test Case|Executed|\*\*')
+          TEST_RUNNER_UPDATED=1 xcodebuild test -project Releve.xcodeproj -scheme Releve -destination "id=$DEVICE" CODE_SIGNING_ALLOWED=NO -derivedDataPath "$RUNNER_TEMP/new" -resultBundlePath "$RUNNER_TEMP/screens.xcresult" -only-testing:FlowTests/FlowTests/testUpdateKeepsLog | grep -E 'error:|Test Case|Executed|\*\*'
+      - name: Collect screenshots
+        if: always() && matrix.part != 'package'
+        run: |
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/screens.xcresult" --output-path "$RUNNER_TEMP/shots"
+          cd "$RUNNER_TEMP/shots"
+          sips -s format jpeg -s formatOptions 80 --resampleWidth 500 *.png --out . > /dev/null && rm -f *.png
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: always() && matrix.part != 'package'
         with:
-          name: screens
-          path: ${{ runner.temp }}/screens.xcresult
+          name: shots-${{ matrix.part }}
+          path: ${{ runner.temp }}/shots
+          retention-days: 5
