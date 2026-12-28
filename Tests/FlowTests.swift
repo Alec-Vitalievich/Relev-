@@ -205,6 +205,8 @@ import XCTest
         XCTAssertTrue(app.staticTexts["12.5 kg × 8 reps"].waitForExistence(timeout:5))
         shot("UpdatedWorkout")
         tap(app.buttons["Done"])
+        // The calendar has a Today button of its own.
+        tap(app.buttons["Progress"])
         tap(app.buttons["Today"])
         tap(app.buttons["startWorkout"])
         XCTAssertTrue(app.staticTexts["Goblet squat"].waitForExistence(timeout:6))
@@ -231,7 +233,8 @@ import XCTest
         tap(app.buttons["Save for later"])
         tap(app.buttons["Calendar"])
         shot("LargeCalendar")
-        tap(app.buttons["Today"].firstMatch)
+        tap(app.buttons["Progress"])
+        tap(app.buttons["Today"])
         tap(app.buttons["startWorkout"])
         tap(app.buttons["finishWorkout"])
         tap(app.buttons["Save workout"])
