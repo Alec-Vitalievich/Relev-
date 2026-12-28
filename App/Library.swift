@@ -65,7 +65,7 @@ struct LibraryView: View {
         }
         .contentWidth(1050).background(Color.paper)
         .buttonStyle(.plain)
-        .sheet(item:$selection) { Guide(move:$0) }
+        .sheet(item:$selection) { Guide(move:$0,editable:true) }
         .sheet(isPresented:$custom) {
             NewExercise { ex in
                 studio.data.extra.append(ex)
@@ -75,28 +75,48 @@ struct LibraryView: View {
     }
 }
 
+/// Adds a custom exercise, or changes one.
 struct NewExercise: View {
     @Environment(\.colorScheme) var scheme
     @Environment(\.dismiss) var dismiss
     @Environment(Studio.self) var studio
-    var add: (Exercise) -> Void
-    @State var name = ""
-    @State var gear: Gear = .other
-    @State var side = false
-    @State var measure: Measure = .reps
-    @State var notes = ""
-    @State var picture = "custom"
+    private let original: Exercise?
+    private let add: (Exercise) -> Void
+    @State private var name: String
+    @State private var gear: Gear
+    @State private var side: Bool
+    @State private var measure: Measure
+    @State private var notes: String
+    @State private var picture: String
+    init(_ original: Exercise? = nil, add: @escaping (Exercise) -> Void) {
+        self.original = original
+        self.add = add
+        _name = State(initialValue:original?.name ?? "")
+        _gear = State(initialValue:original?.gear ?? .other)
+        _side = State(initialValue:original?.side ?? false)
+        _measure = State(initialValue:original?.measure ?? .reps)
+        _notes = State(initialValue:original?.cues.joined(separator:"\n") ?? "")
+        _picture = State(initialValue:original?.picture ?? "custom")
+    }
+    private var changed: Bool {
+        original.map { $0.name != name || $0.cues.joined(separator:"\n") != notes || $0.picture != picture } ?? (!name.isEmpty || !notes.isEmpty)
+    }
     var body: some View {
         NavigationStack {
             Form {
-                Section("Exercise") {
+                let fixed = original.map { studio.data.uses($0.id) } ?? false
+                Section {
                     TextField("Name",text:$name)
-                    Picker("Equipment",selection:$gear) { ForEach(Gear.allCases,id:\.self) { Text($0.rawValue).tag($0) } }
-                    if !gear.weighted {
-                        Picker("Track",selection:$measure) { ForEach(Measure.allCases,id:\.self) { Text($0.rawValue).tag($0) } }
-                    }
-                    Toggle("Each side",isOn:$side)
+                    Group {
+                        Picker("Equipment",selection:$gear) { ForEach(Gear.allCases,id:\.self) { Text($0.rawValue).tag($0) } }
+                        if !gear.weighted {
+                            Picker("Track",selection:$measure) { ForEach(Measure.allCases,id:\.self) { Text($0.rawValue).tag($0) } }
+                        }
+                        Toggle("Each side",isOn:$side)
+                    }.disabled(fixed)
                     TextField("Technique notes",text:$notes,axis:.vertical)
+                } header: { Text("Exercise") } footer: {
+                    if fixed { Text("Equipment and tracking can’t change while a routine or a saved workout uses this exercise.") }
                 }.warmRows(scheme)
                 Section("Illustration") {
                     Picker("Use a similar movement",selection:$picture) {
@@ -109,18 +129,18 @@ struct NewExercise: View {
                     }
                 }.warmRows(scheme)
             }.scrollContentBackground(.hidden).background(Color.paper)
-                .navigationTitle("New exercise").navigationBarTitleDisplayMode(.inline)
+                .navigationTitle(original == nil ? "New exercise" : "Edit exercise").navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement:.cancellationAction) { Button("Cancel") { dismiss() } }
                     ToolbarItem(placement:.confirmationAction) {
                         Button("Save") {
-                            let ex = Exercise(id:UUID().uuidString,name:name.trimmingCharacters(in:.whitespacesAndNewlines),group:"Custom",gear:gear,measure:gear.weighted ? .reps : measure,side:side,cues:notes.isEmpty ? [] : [notes],picture:picture)
+                            let ex = Exercise(id:original?.id ?? UUID().uuidString,name:name.trimmingCharacters(in:.whitespacesAndNewlines),group:"Custom",gear:gear,measure:gear.weighted ? .reps : measure,side:side,cues:notes.isEmpty ? [] : [notes],picture:picture)
                             dismiss()
                             add(ex)
                         }.disabled(name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                     }
                 }
-        }.sheetTheme().interactiveDismissDisabled(!name.isEmpty || !notes.isEmpty)
+        }.sheetTheme().interactiveDismissDisabled(changed)
     }
 }
 
@@ -148,8 +168,18 @@ struct Guide: View {
     @Environment(Studio.self) var studio
     @Environment(\.dismiss) var dismiss
     let move: Move
-    @State var seed = ""
-    @State var saved = false
+    /// Custom exercises can be changed from the library, where nothing else is being edited.
+    var editable = false
+    @State private var seed = ""
+    @State private var saved = false
+    @State private var editing = false
+    @State private var deleting = false
+    private var memo: Binding<String> {
+        Binding(get:{ studio.data.memos[move.id] ?? "" },set:{ text in
+            let blank = text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty
+            studio.data.memos[move.id] = blank ? nil : text
+        })
+    }
     var ex: Exercise { studio.data.exercise(move.id) }
     var body: some View {
         let data = studio.data
@@ -161,6 +191,12 @@ struct Guide: View {
                     Text(ex.name).display(29)
                     Text("\(ex.gear.rawValue)  ·  \(move.target(ex))").font(.subheadline.weight(.medium)).foregroundStyle(Color.muted)
                     if ex.picture != "custom" { PosePair(exercise:ex) }
+                    VStack(alignment:.leading,spacing:6) {
+                        Label("My note",systemImage:"pin.fill").font(.subheadline.bold()).foregroundStyle(Color.berry)
+                        TextField("Seat height, grip, a cue that helps",text:memo,axis:.vertical)
+                            .accessibilityIdentifier("exerciseNote")
+                        Text("Shows each time you train this exercise.").font(.caption).foregroundStyle(Color.muted)
+                    }.frame(maxWidth:.infinity,alignment:.leading).panel(13,radius:18)
                     ForEach(ex.cues.indices,id:\.self) { i in
                         HStack(alignment:.top,spacing:12) {
                             Text("\(i+1)").font(.subheadline.bold()).foregroundStyle(Color.berry).frame(width:27,height:27).background(Color.petal,in:Circle())
@@ -207,8 +243,28 @@ struct Guide: View {
                             }.panel(13)
                         }
                     }
+                    if editable && ex.group == "Custom" {
+                        Button { editing = true } label: {
+                            Label("Edit exercise",systemImage:"pencil").frame(maxWidth:.infinity).capsuleButton(solid:false)
+                        }.buttonStyle(.plain)
+                        if data.uses(ex.id) {
+                            Text("To delete this exercise, take it out of your routines first. Exercises in saved workouts stay in the library.")
+                                .font(.footnote).foregroundStyle(Color.muted)
+                        } else {
+                            Button("Delete exercise",role:.destructive) { deleting = true }.font(.subheadline)
+                                .frame(maxWidth:.infinity,minHeight:44)
+                        }
+                    }
                 }.padding(20)
-            }
+            }.scrollDismissesKeyboard(.interactively)
+            .sheet(isPresented:$editing) { NewExercise(ex) { studio.data.update($0) } }
+            .alert("Delete this exercise?",isPresented:$deleting) {
+                Button("Delete",role:.destructive) {
+                    dismiss()
+                    studio.data.remove(move.id)
+                }
+                Button("Cancel",role:.cancel) {}
+            } message: { Text("\(ex.name) will be removed from your library.") }
             .navigationTitle("Exercise guide").navigationBarTitleDisplayMode(.inline)
             .background(Color.paper)
             .toolbar { Button("Done") { dismiss() } }

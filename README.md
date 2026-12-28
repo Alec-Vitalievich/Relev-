@@ -29,9 +29,9 @@ For your own iPhone or iPad, connect it to the Mac and select it as the run dest
 ## Your first workout
 
 1. **Today** shows the next scheduled routine. Tap **Switch routine** to train a different day. Tap an exercise for both illustrated positions, cues and set history. Use the pencil to change the routine.
-2. **Start workout** opens the warm-up. For a timed exercise you can run a countdown. A side-specific timer covers one side. Complete both sides before checking the set. The arrows and the exercise list let you skip or revisit an exercise.
-3. For a new lift, enter a comfortable starting weight. Relevé fills the remaining untouched sets. Enter the actual load and reps for each set. Check the circle or tap **Log set** when you finish. Only checked sets count. Use **Easy**, **Steady** or **Hard** to record how the exercise felt.
-4. The down arrow saves your place. **Finish → Save workout** saves even a partial session to **Calendar**. Select a saved workout to review, correct or delete it. Select an earlier date and tap **Log a workout** to backfill a session.
+2. **Start workout** opens the warm-up. For a timed hold, the timer counts you in for five seconds, then covers both sides with five seconds to change over. Minutes start straight away. The arrows and the exercise list let you skip or revisit an exercise.
+3. For a new lift, enter a comfortable starting weight. Relevé fills the remaining untouched sets. Enter the actual load and reps for each set. Check the circle or tap **Log set** when you finish. Only checked sets count. Use **Easy**, **Steady** or **Hard** to record how the exercise felt. **Add set** and **Remove set** change this workout only. To add an exercise, open the exercise list and choose **Add exercise**.
+4. The down arrow saves your place. **Finish → Save workout** saves even a partial session, then shows your time, sets, weight lifted and new bests. The workout appears in **Calendar**. Select a saved workout to review, correct or delete it. Select an earlier date and tap **Log a workout** to backfill a session.
 5. **Progress** shows the weekly streak, a summary of each week, the last-set chart and upcoming targets by routine. The summary counts workouts, sets, weight lifted and new bests. Use its arrows to look back. With more than 12 sessions of an exercise, the chart can show the last 12, 6 months, a year or everything. Tap a movement for details and earlier sets. A star marks a new personal best: more weight than any earlier session, or more reps at the same weight.
 
 ## Supersets, breaks and screen time
@@ -57,7 +57,9 @@ The starting program follows the three full-body days in your Ballet Workout Rou
 
 To use an alternative, tap the pencil, select a move and pick a swap. For example, **Dead bug → Bent-knee heel tap** keeps the set count and side-specific target. During training, **Swap exercise** changes just the active session before that exercise has any checked sets.
 
-**Routines → +** builds your own routine. Choose the repeating days or leave it unscheduled. Select **Add exercise**, then tap a movement to edit its range, sets, rest period or finisher status. **Edit** enables reordering. Finishers are grouped at the end and alternate in rounds. Each exercise can appear once in a routine. **Library → +** adds a custom movement, with optional notes and a choice of an existing illustration to reuse.
+**Routines → +** builds your own routine. Choose the repeating days or leave it unscheduled. Select **Add exercise**, then tap a movement to edit its range, sets, rest period or finisher status. **Edit** enables reordering. Finishers are grouped at the end and alternate in rounds. Each exercise can appear once in a routine. **Library → +** adds a custom movement, with optional notes and a choice of an existing illustration to reuse. Open it in the library to edit it, or to delete it while no routine or saved workout uses it.
+
+Every exercise guide has **My note** for a seat height, grip or cue. The note shows under the exercise’s name while you train, and backups include it.
 
 ## Weights and progression
 

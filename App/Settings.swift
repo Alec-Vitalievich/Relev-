@@ -73,7 +73,7 @@ struct SettingsScreen: View {
             }.scrollContentBackground(.hidden).background(Color.paper)
             .navigationTitle("Settings").navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Done") { dismiss() } }
-            .onChange(of:alerts) { _,_ in studio.alarm.set(studio.data.draft?.restEnd) }
+            .onChange(of:alerts) { _,_ in studio.alarm.set(Bell.rest(studio.data.draft?.restEnd)) }
             .sheet(isPresented:$help) { AboutProgress() }
             .fileExporter(isPresented:$backup,document:TrainingBackup(data:studio.data),contentType:.json,defaultFilename:"Releve backup") { r in
                 if case .failure(let error) = r { message = error.localizedDescription }

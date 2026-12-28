@@ -9,13 +9,18 @@ func checkSaves() throws {
     precondition(data.log[0].entries[0].last?.kg == 12.5 && data.log[0].note == "Felt good" && data.draft?.pausedRest == 42)
     precondition(data.unit == .lb && data.seeds == ["goblet":10] && data.increment == 2 && data.barIncrement == 5 && !data.autoRest)
     // Every property must be read back, so a new one has to be added to init(from:).
-    precondition(Mirror(reflecting:data).children.count == 11)
+    precondition(Mirror(reflecting:data).children.count == 12)
     precondition(data.kgBar == .kg && data.lbBar == .lb)
     let latest = try JSONDecoder().decode(TrainingData.self,from:Data(contentsOf:file.deletingLastPathComponent().appendingPathComponent("1.5.0.json")))
     precondition(latest.canRestore && latest.log == data.log && latest.bar == latest.lbBar)
     precondition(latest.kgBar == BarSetup(weight:15,plates:[20,10,5]) && latest.lbBar == BarSetup(weight:35,plates:[45,25,10,5,2.5,1.25]))
+    precondition(latest.memos.isEmpty && latest.log[0].minutes == nil)
     let copy = try JSONDecoder().decode(TrainingData.self,from:JSONEncoder().encode(latest))
     precondition(copy == latest)
+    let noted = try JSONDecoder().decode(TrainingData.self,from:Data(contentsOf:file.deletingLastPathComponent().appendingPathComponent("1.10.0.json")))
+    precondition(noted.canRestore && noted.memos == ["goblet":"Rack pin 4"] && noted.log[0].minutes == 47)
+    let again = try JSONDecoder().decode(TrainingData.self,from:JSONEncoder().encode(noted))
+    precondition(again == noted)
 
     let json = try JSONSerialization.jsonObject(with:old) as! [String:Any]
     func open(without keys:String...) throws -> TrainingData {
@@ -213,6 +218,113 @@ func checkCorrections() {
     // One rep is singular.
     precondition(data.plan(Move("bug",1,8,20),before:Day.plus(366,first)).reason.contains("Add 1 rep per set"))
     precondition(Measure.reps.amount(2) == "2 reps" && Measure.sec.amount(5) == "5 sec" && Measure.min.amount(1) == "1 min")
+}
+
+/// Sets and exercises added or removed partway through a workout.
+func checkSessionChanges() {
+    var data = TrainingData()
+    var w = data.begin(data.routines[0])
+    func aligned() -> Bool { w.entries.map(\.target) == w.routine.ordered && w.entries.allSatisfy { $0.sets.count == $0.target.sets } }
+    w.index = 1
+    w.entries[1].applyLoad(20,at:0)
+    w.entries[1].sets[2].done = true
+    w.addSet()
+    precondition(w.entries[1].sets.count == 4 && w.entries[1].sets[3] == LoggedSet(kg:20,count:8) && aligned())
+    w.entries[1].sets[3].done = true
+    // A checked set is never taken away.
+    w.removeSet()
+    w.removeSet()
+    precondition(w.entries[1].sets.count == 2 && w.entries[1].finished && !w.canRemoveSet && aligned())
+    w.removeSet()
+    precondition(w.entries[1].sets.count == 2 && data.routines[0].moves[1].sets == 3)
+    for _ in 0..<30 { w.addSet() }
+    precondition(w.entries[1].sets.count == Workout.mostSets && aligned())
+    // An added exercise goes before the finishers.
+    w.add(data.extraEntry("curl",on:w.date))
+    precondition(w.entries[w.index].id == "curl" && w.entries[w.index + 1].target.finisher && !w.entries[w.index - 1].target.finisher && aligned())
+    let count = w.entries.count
+    w.add(data.extraEntry("curl",on:w.date))
+    precondition(w.entries.count == count)
+    // A finisher or superset in another routine is added as a plain exercise.
+    var paired = Routine(name:"Pair",moves:[Move("plank",2,30),Move("fly",3,8)])
+    paired.link("plank",with:"fly")
+    data.routines.append(paired)
+    w.add(data.extraEntry("fly",on:w.date))
+    w.add(data.extraEntry("clam",on:w.date))
+    precondition(w.entries[w.index].id == "clam" && !w.entries[w.index].target.finisher && aligned())
+    data.save(w)
+    precondition(data.canRestore)
+    var pair = data.begin(paired)
+    pair.addSet()
+    pair.add(data.extraEntry("curl",on:pair.date))
+    precondition(pair.entries.map(\.target) == pair.routine.ordered && pair.entries.map(\.id) == ["plank","fly","curl"])
+    pair.entries[0].sets[0].done = true
+    data.save(pair)
+    precondition(data.canRestore)
+
+    let day = Day.plus(-3,.now)
+    precondition(Workout(routine:paired,date:Workout.noon(day),entries:[]).filledIn())
+    precondition(!Workout(routine:paired,date:Workout.noon(day).addingTimeInterval(1),entries:[]).filledIn())
+    precondition(!Workout(routine:paired,date:Workout.noon(.now),entries:[]).filledIn())
+    var timed = Workout(routine:paired,date:day,entries:[])
+    precondition(timed.minutes == nil)
+    timed.finished = day.addingTimeInterval(2710)
+    precondition(timed.minutes == 45 && timed.saved().minutes == 45)
+    timed.finished = day.addingTimeInterval(86400)
+    precondition(timed.minutes == nil)
+
+    let german = Locale(identifier:"de_DE"), english = Locale(identifier:"en_US")
+    precondition(12.5.tidy(in:german) == "12,5" && 1.25.tidy(in:english) == "1.25" && 20.0.tidy(in:german) == "20")
+    for n in 0...4000 {
+        let weight = Double(n) / 4
+        precondition(Mass.kg.parse(weight.tidy(in:german),locale:german) == weight)
+        precondition(Mass.kg.parse(weight.tidy(in:english),locale:english) == weight)
+    }
+}
+
+/// Timed exercises count you in and time both sides.
+func checkHolds() {
+    let data = TrainingData(), now = Date(timeIntervalSince1970:1_800_000_000)
+    func at(_ hold: Hold,_ seconds: Double) -> String { "\(hold.now(now.addingTimeInterval(seconds)))" }
+    func same(_ hold: Hold,_ seconds: Double,_ stage: Hold.Stage,_ left: Int) -> Bool {
+        let now = hold.now(now.addingTimeInterval(seconds))
+        return now.stage == stage && now.left == left
+    }
+    let side = Hold(20,data.exercise("side"),now:now)
+    precondition(same(side,0,.ready,5) && same(side,5,.side(1),20) && same(side,24.5,.side(1),1), at(side,5))
+    precondition(same(side,25,.change,5) && same(side,30,.side(2),20) && same(side,50,.done,0), at(side,30))
+    precondition(side.bells.map { $0.date.timeIntervalSince(now) } == [5,25,30,50])
+    precondition(side.bells.map(\.title) == ["Go","Change sides","Go","Time’s up"])
+    let plank = Hold(30,data.exercise("plank"),now:now)
+    precondition(same(plank,4,.ready,1) && same(plank,5,.side(1),30) && same(plank,35,.done,0) && plank.bells.map(\.title) == ["Go","Time’s up"])
+    // Minutes start straight away.
+    let walk = Hold(5,data.exercise("walk"),now:now)
+    precondition(same(walk,0,.side(1),300) && same(walk,300,.done,0) && walk.bells.last!.date == now.addingTimeInterval(300))
+    precondition(Bell.rest(nil).isEmpty && Bell.rest(now).count == 1)
+}
+
+/// Custom exercises can be changed, and deleted while nothing uses them.
+func checkCustom() {
+    var data = TrainingData()
+    let made = Exercise(id:"mine",name:"Cable pul",group:"Custom",gear:.other,measure:.reps,side:false,cues:[],picture:"custom")
+    data.extra = [made]
+    data.seeds["mine"] = 10
+    data.memos["mine"] = "Pin 4"
+    var changed = made
+    changed.name = "Cable pull"
+    changed.gear = .body
+    data.update(changed)
+    precondition(data.exercise("mine") == changed)
+    data.update(made)
+    data.routines[0].moves.append(Move("mine",3,8))
+    data.update(changed)
+    // The name changes. The equipment can’t once a routine uses it.
+    precondition(data.exercise("mine").name == "Cable pull" && data.exercise("mine").gear == .other)
+    data.remove("mine")
+    precondition(data.extra.count == 1 && data.canRestore)
+    data.routines[0].moves.removeLast()
+    data.remove("mine")
+    precondition(data.extra.isEmpty && data.seeds.isEmpty && data.memos.isEmpty && data.canRestore)
 }
 
 /// Suggested warm-up sets, the weekly summary and the longer progress chart.
@@ -449,8 +561,11 @@ func checkReview() {
         checkPlates()
         checkCorrections()
         checkReview()
+        checkSessionChanges()
+        checkHolds()
+        checkCustom()
         try checkLook()
         try checkDancer()
-        print("Passed warm-up, weekly summary, chart range, routine, circuit, load, history, unit, persistence, older save, streak, personal best, plate, correction and colour checks.")
+        print("Passed session change, hold timer, custom exercise, warm-up, weekly summary, chart range, routine, circuit, load, history, unit, persistence, older save, streak, personal best, plate, correction and colour checks.")
     }
 }

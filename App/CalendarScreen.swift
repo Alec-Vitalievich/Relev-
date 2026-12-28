@@ -14,7 +14,9 @@ struct CalendarScreen: View {
             ScrollView {
                 VStack(alignment:.leading,spacing:17) {
                     Heading("Calendar") {
-                        Button("Today") { studio.selectedDate = studio.today }.font(.subheadline.bold()).foregroundStyle(Color.berry).padding(.horizontal,14).frame(height:37).background(Color.petal,in:Capsule())
+                        Button("Today") { studio.selectedDate = studio.today }.font(.subheadline.bold()).foregroundStyle(Color.berry)
+                            .lineLimit(1).fixedSize().dynamicTypeSize(...DynamicTypeSize.accessibility2)
+                            .padding(.horizontal,14).padding(.vertical,8).frame(minHeight:37).background(Color.petal,in:Capsule())
                     }
                     if wide {
                         HStack(alignment:.top,spacing:25) {
@@ -35,7 +37,7 @@ struct CalendarScreen: View {
         }
     }
     func begin(_ r: Routine) {
-        let time = Day.same(date,studio.today) ? Date.now : Day.calendar.date(bySettingHour:12,minute:0,second:0,of:date) ?? date
+        let time = Day.same(date,studio.today) ? Date.now : Workout.noon(date)
         studio.start(r,on:time)
     }
     func turn(_ delta: Int) {
@@ -161,7 +163,7 @@ struct WorkoutDetails: View {
             List {
                 Section {
                     Text(workout.routine.name).display(23)
-                    Text("\(counted(workout.count,"set")) · \(counted(workout.entries.filter { !$0.completed.isEmpty }.count,"exercise"))").foregroundStyle(Color.berry)
+                    Text("\(counted(workout.count,"set")) · \(counted(workout.entries.filter { !$0.completed.isEmpty }.count,"exercise"))" + (workout.minutes.map { " · \($0) min" } ?? "")).foregroundStyle(Color.berry)
                     if !workout.note.isEmpty { Text(workout.note) }
                 }.warmRows(scheme)
                 ForEach(workout.entries.filter { !$0.completed.isEmpty }) { e in

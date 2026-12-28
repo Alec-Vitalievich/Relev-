@@ -52,6 +52,9 @@ import XCTest
         XCTAssertEqual(app.textFields["weight-0"].value as? String,"12.5")
         tap(app.buttons["finishWorkout"])
         tap(app.buttons["Save workout"])
+        XCTAssertTrue(app.staticTexts["workoutSaved"].waitForExistence(timeout:6))
+        shot("Finish")
+        tap(app.buttons["leaveFinish"])
         XCTAssertTrue(app.buttons["savedWorkout"].waitForExistence(timeout:6))
         // The calendar can’t open a sheet until the workout has finished sliding away.
         XCTAssertTrue(app.buttons["finishWorkout"].waitForNonExistence(timeout:6))
@@ -147,6 +150,113 @@ import XCTest
         XCTAssertTrue(app.buttons["warmUp-0"].waitForExistence(timeout:5))
         XCTAssertFalse(app.buttons["warmUp-1"].exists)
         shot("OneWarmUp")
+    }
+
+    func testChangeWorkout() {
+        launch()
+        tap(app.buttons["Switch routine"])
+        tap(app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Strength & Stability,")).firstMatch)
+        tap(app.buttons["startWorkout"])
+        tap(app.buttons["workoutList"])
+        tap(app.buttons["jump-bug"])
+        XCTAssertTrue(app.buttons["jump-bug"].waitForNonExistence(timeout:6))
+        reveal(app.buttons["Add set"])
+        tap(app.buttons["Add set"])
+        XCTAssertTrue(app.buttons["set-3"].waitForExistence(timeout:5))
+        tap(app.buttons["Remove set"])
+        tap(app.buttons["Remove set"])
+        XCTAssertTrue(app.buttons["set-2"].waitForNonExistence(timeout:5))
+        shot("ChangedSets")
+        // Your own note appears under the name.
+        tap(app.buttons["Exercise guide"])
+        let note = app.descendants(matching:.any)["exerciseNote"].firstMatch
+        for _ in 0..<4 where !note.isHittable { app.swipeUp() }
+        tap(note)
+        note.typeText("Band round feet")
+        shot("NoteGuide")
+        tap(app.navigationBars["Exercise guide"].buttons["Done"])
+        XCTAssertTrue(app.descendants(matching:.any)["pinnedNote"].firstMatch.waitForExistence(timeout:5))
+        shot("PinnedNote")
+        tap(app.buttons["workoutList"])
+        let add = app.buttons["addToWorkout"]
+        for _ in 0..<6 where !add.isHittable { app.swipeUp() }
+        tap(add)
+        let search = app.textFields["Search exercises"]
+        tap(search)
+        search.typeText("curl")
+        shot("AddToWorkout")
+        tap(app.buttons["library-curl"])
+        XCTAssertTrue(app.staticTexts["Biceps curl"].waitForExistence(timeout:6))
+        shot("AddedExercise")
+        tap(app.buttons["Save for later"])
+        app.terminate()
+        launch(false)
+        tap(app.buttons["startWorkout"])
+        XCTAssertTrue(app.staticTexts["Biceps curl"].waitForExistence(timeout:6))
+    }
+
+    func testHoldTimer() {
+        launch()
+        tap(app.buttons["Switch routine"])
+        tap(app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Strength & Stability,")).firstMatch)
+        tap(app.buttons["startWorkout"])
+        tap(app.buttons["workoutList"])
+        tap(app.buttons["jump-side"])
+        XCTAssertTrue(app.buttons["jump-side"].waitForNonExistence(timeout:6))
+        let start = app.buttons["Time 20 sec / side"]
+        reveal(start)
+        tap(start)
+        let timer = app.descendants(matching:.any)["holdTimer"].firstMatch
+        func wait(_ text: String,_ seconds: TimeInterval) {
+            let shown = expectation(for:NSPredicate(format:"label BEGINSWITH %@",text),evaluatedWith:timer)
+            self.wait(for:[shown],timeout:seconds)
+        }
+        wait("Get ready",4)
+        wait("First side",9)
+        shot("FirstSide")
+        wait("Change sides",26)
+        wait("Second side",10)
+        wait("Both sides complete",26)
+        shot("HoldDone")
+    }
+
+    func testCustomExercise() {
+        launch()
+        tap(app.buttons["Library"])
+        tap(app.buttons["New exercise"])
+        let name = app.textFields["Name"]
+        tap(name)
+        name.typeText("Cable pul")
+        tap(app.buttons["Save"])
+        let made = app.buttons.matching(NSPredicate(format:"label CONTAINS %@","Cable pul")).firstMatch
+        tap(made)
+        let edit = app.buttons["Edit exercise"]
+        for _ in 0..<5 where !edit.isHittable { app.swipeUp() }
+        shot("CustomGuide")
+        tap(edit)
+        let old = app.textFields["Name"]
+        XCTAssertTrue(old.waitForExistence(timeout:5))
+        old.coordinate(withNormalizedOffset:CGVector(dx:0.95,dy:0.5)).tap()
+        old.typeText("l")
+        shot("EditCustom")
+        tap(app.buttons["Save"])
+        XCTAssertTrue(app.staticTexts["Cable pull"].waitForExistence(timeout:6))
+        tap(app.buttons["Delete exercise"])
+        tap(app.alerts.buttons["Delete"])
+        XCTAssertTrue(app.staticTexts["No exercises found"].waitForExistence(timeout:6))
+    }
+
+    /// The log is written away from the screen, so typing stays quick after sixty weeks.
+    func testLongLogKeepsSaving() {
+        app.launchArguments = ["-UITest","-Fresh","-History"]
+        app.launch()
+        tap(app.buttons["startWorkout"])
+        tap(app.buttons["set-0"])
+        XCUIDevice.shared.press(.home)
+        app.terminate()
+        launch(false)
+        tap(app.buttons["startWorkout"])
+        XCTAssertEqual(app.buttons["set-0"].label,"Undo set 1")
     }
 
     func testWeekAndLongChart() {
@@ -265,6 +375,9 @@ import XCTest
         XCTAssertLessThan(try brightness(),0.45)
         tap(app.buttons["finishWorkout"])
         tap(app.buttons["Save workout"])
+        XCTAssertTrue(app.staticTexts["workoutSaved"].waitForExistence(timeout:6))
+        shot("Finish")
+        tap(app.buttons["leaveFinish"])
         XCTAssertTrue(app.buttons["savedWorkout"].waitForExistence(timeout:6))
         XCTAssertTrue(app.buttons["finishWorkout"].waitForNonExistence(timeout:6))
         shot("DarkCalendar")
