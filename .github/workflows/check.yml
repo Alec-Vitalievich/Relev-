@@ -2,6 +2,10 @@ name: Check changes
 # Runs only when started by hand from the Actions tab.
 on:
   workflow_dispatch:
+    inputs:
+      tests:
+        description: Interface tests to run, with spaces between them. Leave empty for all.
+        default: ''
 permissions:
   contents: read
 concurrency:
@@ -10,26 +14,65 @@ concurrency:
 jobs:
   build:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 70
+    env:
+      TESTS: ${{ inputs.tests }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      # The published version, to test updating over what it saved.
+      - uses: actions/checkout@v6
+        with:
+          ref: main
+          path: published
+          persist-credentials: false
+      - name: Choose Xcode and an iPhone
+        run: |
+          set -eo pipefail
+          xcode="$(find /Applications -maxdepth 1 -name 'Xcode_[0-9]*.app' | grep -E '/Xcode_[0-9.]+[.]app$' | sort -V | tail -1)/Contents/Developer"
+          echo "DEVELOPER_DIR=$xcode" >> "$GITHUB_ENV"
+          export DEVELOPER_DIR="$xcode"
+          xcodebuild -version
+          phones="$(xcrun simctl list devices available | grep -E '^ +iPhone')"
+          device="$( (echo "$phones" | grep -E 'iPhone 17 \(' || echo "$phones") | tail -1 | grep -oE '[0-9A-F-]{36}')"
+          echo "DEVICE=$device" >> "$GITHUB_ENV"
+          xcrun simctl boot "$device"
       - name: Test and build unsigned IPA
         run: |
           set -eo pipefail
-          export DEVELOPER_DIR="$(find /Applications -maxdepth 1 -name 'Xcode_[0-9]*.app' | grep -E '/Xcode_[0-9.]+[.]app$' | sort -V | tail -1)/Contents/Developer"
-          xcodebuild -version
           swiftc App/AppLook.swift App/Dancer.swift App/Domain.swift App/Catalog.swift App/BackupLog.swift Tests/BackupTests.swift Tests/LogicTests.swift -o "$RUNNER_TEMP/checks"
           "$RUNNER_TEMP/checks"
           python3 release.py build
       - name: Use the app in an iPhone simulator
+        if: ${{ !cancelled() }}
         run: |
           set -eo pipefail
-          device="$(xcrun simctl list devices available | grep -E '^ +iPhone' | tail -1 | grep -oE '[0-9A-F-]{36}')"
-          xcodebuild test -project Releve.xcodeproj -scheme Releve -destination "id=$device" CODE_SIGNING_ALLOWED=NO -resultBundlePath "$RUNNER_TEMP/screens.xcresult" | grep -E 'error:|Test Case|Executed|\*\*'
+          only=()
+          for name in $TESTS; do only+=("-only-testing:FlowTests/FlowTests/$name"); done
+          xcodebuild test -project Releve.xcodeproj -scheme Releve -destination "id=$DEVICE" CODE_SIGNING_ALLOWED=NO -derivedDataPath "$RUNNER_TEMP/new" -resultBundlePath "$RUNNER_TEMP/screens.xcresult" "${only[@]}" | grep -E 'error:|Test Case|Executed|\*\*'
+      - name: Update over the published version
+        if: ${{ !cancelled() }}
+        run: |
+          set -eo pipefail
+          # The published app saves a workout and leaves another in progress.
+          (cd published && xcodebuild test -project Releve.xcodeproj -scheme Releve -destination "id=$DEVICE" CODE_SIGNING_ALLOWED=NO -derivedDataPath "$RUNNER_TEMP/old" -only-testing:FlowTests/FlowTests/testLogAndResume | grep -E 'error:|Test Case|Executed|\*\*')
+          TEST_RUNNER_UPDATED=1 xcodebuild test -project Releve.xcodeproj -scheme Releve -destination "id=$DEVICE" CODE_SIGNING_ALLOWED=NO -derivedDataPath "$RUNNER_TEMP/new" -resultBundlePath "$RUNNER_TEMP/update.xcresult" -only-testing:FlowTests/FlowTests/testUpdateKeepsLog | grep -E 'error:|Test Case|Executed|\*\*'
+      - name: Collect screenshots
+        if: ${{ !cancelled() }}
+        run: |
+          mkdir "$RUNNER_TEMP/shots" && cd "$RUNNER_TEMP/shots"
+          for part in screens update; do
+            [ -d "../$part.xcresult" ] || continue
+            xcrun xcresulttool export attachments --path "../$part.xcresult" --output-path "$part"
+            find "$part" -name '*.png' -exec sips -s format jpeg -s formatOptions 60 --resampleWidth 360 {} --out "$part" ';' > /dev/null
+            find "$part" -type f ! -name '*.jpg' ! -name manifest.json -delete
+          done
+          # Also in the log, for reading where downloads aren’t available.
+          echo "SCREENSHOTS BEGIN"; tar czf - . | base64 -b 3000; echo "SCREENSHOTS END"
       - uses: actions/upload-artifact@v4
-        if: failure()
+        if: ${{ !cancelled() }}
         with:
-          name: screens
-          path: ${{ runner.temp }}/screens.xcresult
+          name: screenshots
+          path: ${{ runner.temp }}/shots
+          retention-days: 5

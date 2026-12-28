@@ -12,7 +12,8 @@ struct WorkoutView: View {
     @State private var review = false
     @State private var discard = false
     @State private var abandon = false
-    @State private var holdEnd: Date?
+    @State private var hold: Hold?
+    @State private var ended: Workout?
     @State private var closed = false
     @State private var swaps = false
     @State private var unchecked: Int?
@@ -59,18 +60,28 @@ struct WorkoutView: View {
         hideKeyboard()
         let wasDone = current.sets[i].done
         session.entries[session.index].sets[i].done.toggle()
-        holdEnd = nil
-        if !wasDone && studio.data.autoRest && !editing && session.nextIndex != nil {
+        hold = nil
+        let live = !editing && !session.filledIn()
+        if !wasDone && live { session.finished = .now }
+        // Nobody rests while writing down an earlier workout.
+        if !wasDone && live && studio.data.autoRest && session.nextIndex != nil {
             session.startRest(session.breakAfterSet)
         } else { session.startRest(0) }
     }
 
-    private var timerEnd: Date? { holdEnd ?? session.restEnd }
+    private var bells: [Bell] { hold?.bells ?? Bell.rest(session.restEnd) }
 
     var body: some View {
-        workout
-        .onChange(of:timerEnd,initial:true) { _, end in
-            if !editing { studio.alarm.set(end,hold:holdEnd != nil) }
+        Group {
+            if let ended {
+                FinishScreen(workout:ended) {
+                    studio.openCalendar(ended.date)
+                    dismiss()
+                }
+            } else { workout }
+        }
+        .onChange(of:bells,initial:true) { _, bells in
+            if !editing && ended == nil { studio.alarm.set(bells) }
         }
         // Moving to another box ends the correction.
         .onChange(of:input) { _,_ in unchecked = nil }
@@ -85,7 +96,7 @@ struct WorkoutView: View {
         .onDisappear {
             // A rest keeps counting after you leave the workout. A timed exercise doesn’t.
             // Read the draft: by now a saved workout is in the log, so it can look like an edit.
-            studio.alarm.set(studio.data.draft?.restEnd)
+            studio.alarm.set(Bell.rest(studio.data.draft?.restEnd))
         }
     }
 
@@ -122,6 +133,10 @@ struct WorkoutView: View {
                                     }
                                     Text(ex.name).display(26)
                                     Text(current.target.target(ex)).font(.subheadline).foregroundStyle(Color.muted)
+                                    if let memo = studio.data.memos[ex.id] {
+                                        Label(memo,systemImage:"pin.fill").font(.footnote.weight(.semibold)).foregroundStyle(Color.berry)
+                                            .fixedSize(horizontal:false,vertical:true).accessibilityIdentifier("pinnedNote")
+                                    }
                                 }
                                 Spacer(minLength:0)
                                 Button { guide = true } label: {
@@ -157,7 +172,7 @@ struct WorkoutView: View {
                     }
                     .scrollIndicators(.hidden).scrollDismissesKeyboard(.immediately)
                     .onChange(of:current.id) { _,_ in
-                        holdEnd = nil
+                        hold = nil
                         scroll.scrollTo("start",anchor:.top)
                     }
                 }
@@ -211,7 +226,7 @@ struct WorkoutView: View {
                         studio.data.routines[i].setBreaks(for:updated)
                     }
                 }
-                if let start { holdEnd = nil; session.startRest(start) }
+                if let start { hold = nil; session.startRest(start) }
             }
         }
         .sheet(isPresented:$list) { overview }
@@ -228,9 +243,15 @@ struct WorkoutView: View {
         .alert("Save \(session.count) of \(session.total) sets?",isPresented:$review) {
             Button("Save workout") {
                 closed = true
+                let edited = editing
                 studio.data.save(session)
-                studio.openCalendar(session.date)
-                dismiss()
+                if edited {
+                    studio.openCalendar(session.date)
+                    dismiss()
+                } else {
+                    studio.alarm.set([])
+                    ended = session.saved()
+                }
             }
             Button("Keep training",role:.cancel) {}
         } message: {
@@ -376,18 +397,35 @@ struct WorkoutView: View {
                 }
             }
             if !editing { PlateLine(entry:current) }
+            HStack {
+                setButton("Remove set","minus",enabled:session.canRemoveSet) { session.removeSet() }
+                Spacer(minLength:8)
+                setButton("Add set","plus",enabled:current.sets.count < Workout.mostSets) { session.addSet() }
+            }
         }.id(current.id).panel(12,radius:18)
+    }
+
+    private func setButton(_ title:String,_ icon:String,enabled:Bool,change:@escaping () -> Void) -> some View {
+        Button {
+            hideKeyboard()
+            unchecked = nil
+            change()
+        } label: {
+            Label(title,systemImage:icon).font(.footnote.bold()).foregroundStyle(Color.berry)
+                .lineLimit(1).minimumScaleFactor(0.7).dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+                .padding(.horizontal,6).frame(minHeight:40).contentShape(Rectangle())
+        }.buttonStyle(.plain).disabled(!enabled).opacity(enabled ? 1 : 0.35)
     }
 
     var timer: some View {
         let n = current.sets.first(where:{ !$0.done })?.count ?? current.target.low
         return Group {
-            if let holdEnd {
-                Countdown(end:holdEnd,title:ex.side ? "This side" : "Exercise") { self.holdEnd = nil }
+            if let hold {
+                HoldBar(hold:hold) { self.hold = nil }
             } else {
                 Button {
                     session.startRest(0)
-                    holdEnd = .now.addingTimeInterval(Double(n) * (ex.measure == .min ? 60 : 1))
+                    hold = Hold(n,ex)
                 } label: {
                     Label("Time \(n) \(ex.unit)",systemImage:"timer").frame(maxWidth:.infinity).capsuleButton(solid:false)
                 }.disabled(n == 0)
@@ -417,6 +455,17 @@ struct WorkoutView: View {
                         }
                     }.accessibilityIdentifier("jump-\(e.id)").warmRows(scheme)
                 }
+                Section {
+                    NavigationLink {
+                        LibraryView(exclude:Set(session.entries.map(\.id))) { extra in
+                            hideKeyboard()
+                            session.add(studio.data.extraEntry(extra.id,on:session.date))
+                            list = false
+                        }
+                    } label: { Label("Add exercise",systemImage:"plus.circle.fill").foregroundStyle(Color.berry) }
+                        .accessibilityIdentifier("addToWorkout")
+                } footer: { Text("Adds it to this workout. Your routine stays the same.") }
+                .warmRows(scheme)
             }.scrollContentBackground(.hidden).background(Color.paper)
                 .navigationTitle("Exercises").navigationBarTitleDisplayMode(.inline)
                 .toolbar { Button("Close") { list = false } }
@@ -486,20 +535,88 @@ struct NumberEntry: View {
     }
 }
 
-struct Countdown: View {
-    let end: Date
-    let title: String
+/// Counts you in, then times each side of a hold.
+struct HoldBar: View {
+    let hold: Hold
     var stop: () -> Void
     var body: some View {
-        TimelineView(.periodic(from:.now,by:1)) { context in
-            let n = max(0,Int(ceil(end.timeIntervalSince(context.date))))
+        TimelineView(.periodic(from:.now,by:0.25)) { context in
+            let now = hold.now(context.date)
             HStack {
-                Image(systemName:"timer")
-                Text(n == 0 ? "\(title) complete" : "\(title)  \(n/60):" + String(format:"%02d",n%60)).monospacedDigit()
+                Image(systemName:now.stage == .done ? "checkmark.circle.fill" : "timer")
+                Text(title(now.stage) + (now.stage == .done ? "" : "  " + durationText(now.left))).monospacedDigit()
+                    .accessibilityIdentifier("holdTimer")
                 Spacer()
-                Button(n == 0 ? "Dismiss" : title == "Rest" ? "Skip" : "Stop") { stop() }.font(.subheadline.bold())
+                Button(now.stage == .done ? "Dismiss" : "Stop") { stop() }.font(.subheadline.bold())
             }.font(.headline).foregroundStyle(Color.berry).panel(13,radius:15,fill:.blush)
         }
+    }
+    private func title(_ stage: Hold.Stage) -> String {
+        switch stage {
+        case .ready: "Get ready"
+        case .side(let n): hold.sides == 1 ? "Exercise" : n == 1 ? "First side" : "Second side"
+        case .change: "Change sides"
+        case .done: hold.sides == 1 ? "Exercise complete" : "Both sides complete"
+        }
+    }
+}
+
+/// What someone did, shown once when they save a workout.
+struct FinishScreen: View {
+    @Environment(Studio.self) var studio
+    let workout: Workout
+    var done: () -> Void
+    var body: some View {
+        let data = studio.data
+        let found = data.newBests(in:workout)
+        let bests = workout.entries.filter { found.contains($0.id) }
+        let streak = data.streak(studio.today)
+        VStack(spacing:0) {
+            ScrollView {
+                VStack(spacing:18) {
+                    Figure(picture:"cheer").frame(width:180,height:205).padding(12)
+                        .background(Color.tile,in:RoundedRectangle(cornerRadius:26)).padding(.top,28)
+                    VStack(spacing:6) {
+                        Text("Workout saved").display(32).accessibilityIdentifier("workoutSaved")
+                        Text(workout.routine.name).foregroundStyle(Color.muted)
+                    }.multilineTextAlignment(.center)
+                    HStack(alignment:.top,spacing:12) {
+                        if let minutes = workout.minutes { stat("\(minutes)",minutes == 1 ? "Minute" : "Minutes") }
+                        stat("\(workout.count)",workout.count == 1 ? "Set" : "Sets")
+                        let lifted = Int((data.lifted(in:workout) * data.unit.factor).rounded())
+                        if lifted > 0 { stat(lifted.formatted(),"\(data.unit.rawValue) lifted") }
+                    }.panel(16,fill:.blush)
+                    if !bests.isEmpty {
+                        VStack(alignment:.leading,spacing:10) {
+                            Text(bests.count == 1 ? "New best" : "\(bests.count) new bests").smallLabel()
+                            ForEach(bests) { entry in
+                                let ex = data.exercise(entry.id)
+                                HStack(alignment:.firstTextBaseline) {
+                                    Label(ex.name,systemImage:"star.fill").font(.subheadline)
+                                    Spacer(minLength:8)
+                                    if let best = entry.best {
+                                        Text(data.setLabel(best,ex)).font(.subheadline.bold()).multilineTextAlignment(.trailing)
+                                    }
+                                }.accessibilityElement(children:.combine)
+                            }
+                        }.frame(maxWidth:.infinity,alignment:.leading).panel()
+                    }
+                    if streak > 1 && !workout.filledIn() {
+                        Label("\(streak) weeks in a row",systemImage:"flame.fill").font(.subheadline.bold()).foregroundStyle(Color.berry)
+                    }
+                }.padding(.bottom,20).contentWidth(560)
+            }
+            Button(action:done) { Text("Done").frame(maxWidth:.infinity).capsuleButton() }
+                .accessibilityIdentifier("leaveFinish").contentWidth(560).padding(.vertical,10)
+        }
+        .background(Color.paper.ignoresSafeArea()).foregroundStyle(Color.ink)
+    }
+    private func stat(_ value: String, _ title: String) -> some View {
+        VStack(spacing:4) {
+            Text(value).display(27)
+            Text(title).font(.caption).foregroundStyle(Color.muted)
+        }.lineLimit(1).minimumScaleFactor(0.6).dynamicTypeSize(...DynamicTypeSize.xxLarge)
+            .frame(maxWidth:.infinity).accessibilityElement(children:.combine)
     }
 }
 

@@ -13,6 +13,32 @@ enum SectionTab: String, CaseIterable {
     }
 }
 
+/// Writes the log away from the screen, so a long one never holds up typing.
+/// Changes that arrive during a write are saved together, straight after it.
+final class LogWriter: @unchecked Sendable {
+    private let queue = DispatchQueue(label: "studio.releve.log", qos: .userInitiated)
+    private let lock = NSLock()
+    private var waiting: TrainingData?
+
+    func save(_ data: TrainingData, to file: URL, failed: @escaping @MainActor (Error) -> Void) {
+        lock.withLock { waiting = data }
+        queue.async { [self] in
+            let newest = lock.withLock {
+                defer { waiting = nil }
+                return waiting
+            }
+            guard let newest else { return }
+            do {
+                try JSONEncoder().encode(newest).write(to: file, options: [.atomic, .completeFileProtectionUnlessOpen])
+            } catch {
+                Task { @MainActor in failed(error) }
+            }
+        }
+    }
+    /// Waits until everything is saved.
+    func finish() { queue.sync {} }
+}
+
 @MainActor @Observable final class Studio {
     var tab = SectionTab.today
     var today = Date.now
@@ -23,6 +49,7 @@ enum SectionTab: String, CaseIterable {
     let file: URL
     let alarm = Alarm()
     private var writable = true
+    @ObservationIgnored private let writer = LogWriter()
 
     /// There is something to lose, and it could be read.
     var worthBackingUp: Bool { writable && !data.log.isEmpty }
@@ -60,7 +87,7 @@ enum SectionTab: String, CaseIterable {
             if FileManager.default.fileExists(atPath: file.path) {
                 data = try JSONDecoder().decode(TrainingData.self, from: Data(contentsOf: file))
                 data.fitSteps()
-                alarm.set(data.draft?.restEnd)
+                alarm.set(Bell.rest(data.draft?.restEnd))
             }
         } catch {
             writable = false
@@ -86,12 +113,12 @@ enum SectionTab: String, CaseIterable {
 
     private func persist() {
         guard writable else { return }
-        do {
-            try JSONEncoder().encode(data).write(to: file, options: [.atomic, .completeFileProtectionUnlessOpen])
-        } catch {
-            errorText = "Couldn’t save to this device. \(error.localizedDescription)"
+        writer.save(data, to: file) { [weak self] error in
+            self?.errorText = "Couldn’t save to this device. \(error.localizedDescription)"
         }
     }
+    /// iOS can close the app soon after it leaves the screen.
+    func finishSaving() { writer.finish() }
     func restore(_ backup: TrainingData) throws {
         if !writable {
             // Keep the log that couldn’t be read, and start a new one from the backup.
@@ -102,7 +129,7 @@ enum SectionTab: String, CaseIterable {
             writable = true
         }
         data = backup
-        alarm.set(backup.draft?.restEnd)
+        alarm.set(Bell.rest(backup.draft?.restEnd))
     }
     func openCalendar(_ date: Date) {
         selectedDate = date
@@ -166,7 +193,8 @@ struct Root: View {
                         Text("Resume \(draft.routine.name)").lineLimit(1)
                         Spacer()
                         Text("\(draft.count)/\(draft.total) sets")
-                    }.font(.subheadline.bold()).padding(.horizontal,22).frame(minHeight:46)
+                    }.font(.subheadline.bold()).dynamicTypeSize(...DynamicTypeSize.accessibility1)
+                        .padding(.horizontal,22).padding(.vertical,8).frame(minHeight:46)
                 }.foregroundStyle(.white).background(Color.berryFill)
             }
             HStack(spacing: 0) {
@@ -205,7 +233,9 @@ struct Root: View {
         .alert("Storage", isPresented: Binding(get: { studio.errorText != nil }, set: { if !$0 { studio.errorText = nil } })) {
             Button("OK") { studio.errorText = nil }
         } message: { Text(studio.errorText ?? "") }
-        .onChange(of: phase) { _, new in if new == .active { studio.today = .now } }
+        .onChange(of: phase) { _, new in
+            if new == .active { studio.today = .now } else { studio.finishSaving() }
+        }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged)) { _ in studio.today = .now }
     }
 }

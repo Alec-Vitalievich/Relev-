@@ -25,11 +25,13 @@ enum Day {
 }
 
 extension Double {
-    var tidy: String {
+    var tidy: String { tidy(in: .current) }
+    /// Up to two decimals, with a comma where people write one.
+    func tidy(in locale: Locale) -> String {
         var text = String(format: "%.2f", self)
         while text.last == "0" { text.removeLast() }
         if text.last == "." { text.removeLast() }
-        return text
+        return locale.decimalSeparator == "," ? text.replacingOccurrences(of: ".", with: ",") : text
     }
 }
 
@@ -50,6 +52,56 @@ enum Mass: String, Codable, CaseIterable {
         guard let v = Double(text.replacingOccurrences(of: ",", with: ".")),
               v.isFinite, (0...2205).contains(v) else { return nil }
         return v / factor
+    }
+}
+
+/// A moment to alert someone, while they train or when the phone is locked.
+struct Bell: Equatable {
+    var date: Date
+    var title: String
+    var text: String
+    static func rest(_ end: Date?) -> [Bell] {
+        end.map { [Bell(date: $0, title: "Rest complete", text: "Ready for your next set.")] } ?? []
+    }
+}
+
+/// A timed exercise. It counts you in, then times each side with a pause to change over.
+struct Hold: Equatable {
+    enum Stage: Equatable { case ready, side(Int), change, done }
+    /// When the first side starts.
+    let start: Date
+    let seconds: Int
+    let sides: Int
+    static let pause = 5
+
+    /// Minutes on a machine or a walk start straight away.
+    init(_ amount: Int, _ exercise: Exercise, now: Date = .now) {
+        let minutes = exercise.measure == .min
+        start = now.addingTimeInterval(minutes ? 0 : Double(Self.pause))
+        seconds = amount * (minutes ? 60 : 1)
+        sides = exercise.side ? 2 : 1
+    }
+    /// When each stage ends, in order.
+    private var stages: [(stage: Stage, end: Date)] {
+        let one = start.addingTimeInterval(Double(seconds))
+        guard sides == 2 else { return [(.ready, start), (.side(1), one)] }
+        let two = one.addingTimeInterval(Double(Self.pause))
+        return [(.ready, start), (.side(1), one), (.change, two), (.side(2), two.addingTimeInterval(Double(seconds)))]
+    }
+    /// What to do now, and the seconds left of it.
+    func now(_ date: Date) -> (stage: Stage, left: Int) {
+        guard let part = stages.first(where: { $0.end > date }) else { return (.done, 0) }
+        return (part.stage, Int(ceil(part.end.timeIntervalSince(date))))
+    }
+    var bells: [Bell] {
+        stages.map { part in
+            switch part.stage {
+            case .ready: Bell(date: part.end, title: "Go", text: sides == 2 ? "Hold the first side." : "Hold.")
+            case .side(1) where sides == 2: Bell(date: part.end, title: "Change sides", text: "The second side starts in \(Self.pause) seconds.")
+            case .change: Bell(date: part.end, title: "Go", text: "Hold the second side.")
+            default: Bell(date: part.end, title: "Time’s up", text: "Check off your set in Relevé.")
+            }
+        }
     }
 }
 
@@ -356,6 +408,53 @@ struct Workout: Identifiable, Codable, Equatable {
     var index = 0
     var restEnd: Date?
     var pausedRest: Int?
+    /// When the latest set was checked while training. Older and filled-in workouts don’t have one.
+    var finished: Date?
+
+    static let mostSets = 15
+    /// How long the workout took, or nil when it was put aside for hours.
+    var minutes: Int? {
+        guard let finished else { return nil }
+        let taken = Int((finished.timeIntervalSince(date) / 60).rounded())
+        return (1...300).contains(taken) ? taken : nil
+    }
+    /// The time given to a workout that is written down on a later day.
+    static func noon(_ day: Date) -> Date {
+        Day.calendar.date(bySettingHour: 12, minute: 0, second: 0, of: day) ?? day
+    }
+    func filledIn(now: Date = .now) -> Bool { !Day.same(date, now) && date == Self.noon(date) }
+
+    /// One more set of the exercise on screen, for this workout only.
+    mutating func addSet() {
+        guard entries[index].sets.count < Self.mostSets, var set = entries[index].sets.last else { return }
+        set.done = false
+        entries[index].sets.append(set)
+        matchTargets()
+    }
+    var canRemoveSet: Bool { entries[index].sets.count > 1 && !entries[index].finished }
+    /// Takes away the last set that isn’t checked.
+    mutating func removeSet() {
+        guard canRemoveSet, let set = entries[index].sets.lastIndex(where: { !$0.done }) else { return }
+        entries[index].sets.remove(at: set)
+        matchTargets()
+    }
+    private mutating func matchTargets() {
+        entries[index].target.sets = entries[index].sets.count
+        if let i = routine.moves.firstIndex(where: { $0.id == entries[index].id }) {
+            routine.moves[i].sets = entries[index].sets.count
+        }
+    }
+    /// Adds an exercise after the main sets, before any finishers, and goes to it.
+    mutating func add(_ entry: Entry) {
+        guard !entry.target.finisher, entry.target.superset == nil, !entries.contains(where: { $0.id == entry.id }) else { return }
+        // The routine and the entries must keep the same order.
+        routine.moves = routine.ordered
+        let place = entries.firstIndex { $0.target.finisher } ?? entries.count
+        routine.moves.insert(entry.target, at: place)
+        entries.insert(entry, at: place)
+        index = place
+    }
+
     mutating func startRest(_ seconds: Int, now: Date = .now) {
         pausedRest = nil
         restEnd = seconds > 0 ? now.addingTimeInterval(Double(seconds)) : nil
@@ -429,6 +528,8 @@ struct TrainingData: Codable, Equatable {
     var autoRest = true
     var kgBar = BarSetup.kg
     var lbBar = BarSetup.lb
+    /// Someone’s own reminders for an exercise, such as a seat height.
+    var memos: [String: String] = [:]
 
     /// The bar and plates for the unit in use.
     var bar: BarSetup {
@@ -573,12 +674,44 @@ struct TrainingData: Codable, Equatable {
     }
 
     func begin(_ r: Routine, on date: Date = .now) -> Workout {
-        let entries = r.ordered.map { m in
-            let suggested = plan(m, before: date)
-            let set = LoggedSet(kg: suggested.kg, count: suggested.count)
-            return Entry(target: m, sets: Array(repeating: set, count: m.sets))
+        Workout(routine: r, date: date, entries: r.ordered.map { entry($0, on: date) })
+    }
+    /// The sets to start with, filled in with the suggested weight and reps.
+    func entry(_ move: Move, on date: Date) -> Entry {
+        let suggested = plan(move, before: date)
+        return Entry(target: move, sets: Array(repeating: LoggedSet(kg: suggested.kg, count: suggested.count), count: move.sets))
+    }
+    /// An exercise added partway through a workout. It isn’t part of a superset or the finishers.
+    func extraEntry(_ id: String, on date: Date) -> Entry {
+        var move = prescription(id)
+        move.superset = nil
+        move.transition = nil
+        move.finisher = false
+        return entry(move, on: date)
+    }
+
+    /// True when a routine, a saved workout or the one in progress has this exercise.
+    func uses(_ id: String) -> Bool {
+        routines.contains { $0.moves.contains { $0.id == id } } ||
+            (log + (draft.map { [$0] } ?? [])).contains { $0.entries.contains { $0.id == id } }
+    }
+    /// Saves changes to a custom exercise. How it is measured stays the same once it is in use, so saved sets keep their meaning.
+    mutating func update(_ changed: Exercise) {
+        guard let i = extra.firstIndex(where: { $0.id == changed.id }) else { return }
+        var new = changed
+        if uses(changed.id) {
+            new.gear = extra[i].gear
+            new.measure = extra[i].measure
+            new.side = extra[i].side
         }
-        return Workout(routine: r, date: date, entries: entries)
+        extra[i] = new
+    }
+    /// Deletes a custom exercise that nothing uses.
+    mutating func remove(_ id: String) {
+        guard !uses(id) else { return }
+        extra.removeAll { $0.id == id }
+        seeds[id] = nil
+        memos[id] = nil
     }
 }
 
@@ -636,6 +769,17 @@ extension TrainingData {
         return BarLoad(kg * unit.factor, bar: bar.weight, plates: bar.plates)?.text
     }
 
+    /// Weight times reps for the checked sets, in kilograms.
+    func lifted(in workout: Workout) -> Double {
+        workout.entries.reduce(0) { sum, entry in
+            let ex = exercise(entry.id)
+            guard ex.measure == .reps, ex.gear.weighted else { return sum }
+            // A pair is logged per hand, and a move for each side is logged once.
+            let times = (ex.gear == .pair ? 2.0 : 1) * (ex.side ? 2 : 1)
+            return sum + entry.completed.reduce(0) { $0 + ($1.kg ?? 0) * Double($1.count) } * times
+        }
+    }
+
     /// Everything saved in the week that contains this date.
     func review(_ date: Date) -> WeekReview {
         var week = WeekReview()
@@ -646,11 +790,8 @@ extension TrainingData {
                 let ex = exercise(entry.id), done = entry.completed
                 week.sets += done.count
                 areas[ex.group, default: 0] += done.count
-                guard ex.measure == .reps, ex.gear.weighted else { continue }
-                // A pair is logged per hand, and a move for each side is logged once.
-                let times = (ex.gear == .pair ? 2.0 : 1) * (ex.side ? 2 : 1)
-                week.lifted += done.reduce(0) { $0 + ($1.kg ?? 0) * Double($1.count) } * times
             }
+            week.lifted += lifted(in: workout)
             // The log runs from newest to oldest, so the first best found for an exercise is the highest.
             let new = newBests(in: workout)
             for entry in workout.entries where new.contains(entry.id) && !week.bests.contains(where: { $0.id == entry.id }) {
@@ -691,6 +832,7 @@ extension TrainingData {
         try c.read(.autoRest, into: &autoRest)
         try c.read(.kgBar, into: &kgBar)
         try c.read(.lbBar, into: &lbBar)
+        try c.read(.memos, into: &memos)
     }
 }
 
