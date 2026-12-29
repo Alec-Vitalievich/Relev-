@@ -6,6 +6,9 @@ on:
       tests:
         description: Interface tests to run, with spaces between them. Leave empty for all.
         default: ''
+      over:
+        description: The version to update over, as a branch or tag such as v1.10.0.
+        default: main
 permissions:
   contents: read
 concurrency:
@@ -21,10 +24,10 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      # The published version, to test updating over what it saved.
+      # An earlier version, to test updating over what it saved.
       - uses: actions/checkout@v6
         with:
-          ref: main
+          ref: ${{ inputs.over }}
           path: published
           persist-credentials: false
       - name: Choose Xcode and an iPhone
