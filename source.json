@@ -14,6 +14,16 @@
       "localizedDescription": "Follow three days of ballet conditioning or build your own gym routine. Log each set and see which weight to try next. Your first weight is yours to choose. You can change the suggested targets at any time.",
       "versions": [
         {
+          "version": "1.12.0",
+          "buildVersion": "16",
+          "size": 9995743,
+          "sha256": "db0055e2ec9b068f6367ee4bcfd4c7e2962a31538ab232e7b76d80a82a2b27c0",
+          "minOSVersion": "17.0",
+          "downloadURL": "https://github.com/Alec-Vitalievich/Relev-/releases/download/v1.12.0/Releve.ipa",
+          "date": "2026-12-29T21:43:01Z",
+          "localizedDescription": "Trim a workout when you're short on time, and safer automatic backups (#15)"
+        },
+        {
           "version": "1.11.0",
           "buildVersion": "15",
           "size": 9967361,
