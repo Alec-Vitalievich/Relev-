@@ -28,7 +28,7 @@ For your own iPhone or iPad, connect it to the Mac and select it as the run dest
 
 ## Your first workout
 
-1. **Today** shows the next scheduled routine. Tap **Switch routine** to train a different day. Tap an exercise for both illustrated positions, cues and set history. Use the pencil to change the routine.
+1. **Today** shows the next scheduled routine. Tap **Switch routine** to train a different day. Tap an exercise for both illustrated positions, cues and set history. Use the pencil to change the routine. **Short on time?** trims the workout to about 20, 30 or 40 minutes, for that session only. It keeps the order and your weights, takes away sets first, then exercises for areas you still train with something else.
 2. **Start workout** opens the warm-up. For a timed hold, the timer counts you in for five seconds, then covers both sides with five seconds to change over. Minutes start straight away. The arrows and the exercise list let you skip or revisit an exercise.
 3. For a new lift, enter a comfortable starting weight. Relevé fills the remaining untouched sets. Enter the actual load and reps for each set. Check the circle or tap **Log set** when you finish. Only checked sets count. Use **Easy**, **Steady** or **Hard** to record how the exercise felt. **Add set** and **Remove set** change this workout only. To add an exercise, open the exercise list and choose **Add exercise**.
 4. The down arrow saves your place. **Finish → Save workout** saves even a partial session, then shows your time, sets, weight lifted and new bests. The workout appears in **Calendar**. Select a saved workout to review, correct or delete it. Select an earlier date and tap **Log a workout** to backfill a session.
@@ -77,7 +77,7 @@ Every exercise guide has **My note** for a seat height, grip or cue. The note sh
 
 A streak counts consecutive Monday–Sunday weeks with at least one saved workout. You keep the streak throughout the current week to allow for rest days. Multiple sessions in one week add to the workout count. The schedule repeats across the calendar, including past months. The checkmarks and totals use actual saved sessions.
 
-Data is local to each installation. **Settings → Automatic backups** saves a copy to a folder you choose when you leave the app, and keeps the last seven days. **Settings → Export backup** writes a JSON file containing routines, custom exercises, settings, notes, history and any unfinished session. Keep it private. Transfer it using Files or AirDrop, then use **Import backup** on the other device. Import replaces the destination log after confirmation. Export the destination first if it has records you need. There is no automatic syncing or merging.
+Data is local to each installation. **Settings → Automatic backups** saves a copy to a folder you choose when you leave the app, and keeps the last seven days. It never replaces or deletes a copy that something else has changed. **Settings → Export backup** writes a JSON file containing routines, custom exercises, settings, notes, history and any unfinished session. Keep it private. Transfer it using Files or AirDrop, then use **Import backup** on the other device. Import replaces the destination log after confirmation. Export the destination first if it has records you need. There is no automatic syncing or merging.
 
 ## Verification
 

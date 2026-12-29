@@ -221,6 +221,106 @@ import XCTest
         shot("UpdatedDraft")
     }
 
+    func testBackupFiles() {
+        app.launchArguments = ["-UITest","-Fresh","-BackupCheck"]
+        app.launch()
+        let alert = app.alerts["Storage"]
+        XCTAssertTrue(alert.waitForExistence(timeout:12))
+        XCTAssertTrue(alert.staticTexts["Backups are safe"].exists, alert.debugDescription)
+    }
+
+    func testShortWorkout() {
+        launch()
+        tap(app.buttons["Switch routine"])
+        tap(app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Strength & Stability,")).firstMatch)
+        XCTAssertTrue(app.staticTexts["13 exercises"].waitForExistence(timeout:5))
+        shot("ShortChoice")
+        tap(app.buttons["short-20"])
+        XCTAssertTrue(app.staticTexts["6 exercises"].waitForExistence(timeout:5))
+        shot("ShortChosen")
+        // Tapping again brings the full routine back.
+        tap(app.buttons["short-20"])
+        XCTAssertTrue(app.staticTexts["13 exercises"].waitForExistence(timeout:5))
+        tap(app.buttons["short-20"])
+        tap(app.buttons["startWorkout"])
+        XCTAssertTrue(app.buttons["workoutList"].waitForExistence(timeout:6))
+        XCTAssertEqual(app.buttons["workoutList"].label,"1 of 6")
+        tap(app.buttons["set-0"])
+        tap(app.buttons["nextExercise"])
+        XCTAssertTrue(app.staticTexts["Goblet squat"].waitForExistence(timeout:5))
+        let weight = app.textFields["weight-0"]
+        tap(weight)
+        weight.typeText("10")
+        if app.buttons["Done"].isHittable { app.buttons["Done"].tap() }
+        XCTAssertFalse(app.buttons["set-2"].exists)
+        tap(app.buttons["set-0"])
+        tap(app.buttons["set-1"])
+        shot("ShortWorkout")
+        tap(app.buttons["Save for later"])
+        XCTAssertTrue(app.buttons["finishWorkout"].waitForNonExistence(timeout:6))
+        XCTAssertFalse(app.buttons["short-20"].exists)
+        // The shorter version is saved with the workout in progress.
+        app.terminate()
+        launch(false)
+        tap(app.buttons["startWorkout"])
+        XCTAssertTrue(app.buttons["workoutList"].waitForExistence(timeout:6))
+        XCTAssertEqual(app.buttons["workoutList"].label,"2 of 6")
+        tap(app.buttons["finishWorkout"])
+        tap(app.buttons["Save workout"])
+        tap(app.buttons["leaveFinish"])
+        XCTAssertTrue(app.buttons["savedWorkout"].waitForExistence(timeout:6))
+        XCTAssertTrue(app.buttons["leaveFinish"].waitForNonExistence(timeout:6))
+        // Next time, the full routine carries on from the same weight and reps.
+        tap(app.buttons["Progress"])
+        tap(app.buttons["Today"])
+        tap(app.buttons["Switch routine"])
+        tap(app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Strength & Stability,")).firstMatch)
+        XCTAssertTrue(app.staticTexts["13 exercises"].waitForExistence(timeout:5))
+        tap(app.buttons["startWorkout"])
+        tap(app.buttons["workoutList"])
+        tap(app.buttons["jump-goblet"])
+        XCTAssertTrue(app.buttons["set-2"].waitForExistence(timeout:6))
+        XCTAssertEqual(app.textFields["weight-2"].value as? String,"10")
+        shot("AfterShort")
+    }
+
+    /// Made-up workouts, for the pictures on the website and in Preview.
+    func testWebsitePictures() {
+        launch(true,["-History"])
+        tap(app.buttons["Switch routine"])
+        tap(app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Strength & Stability,")).firstMatch)
+        shot("WebToday")
+        tap(app.buttons["Library"])
+        shot("WebLibrary")
+        tap(app.buttons["library-goblet"])
+        XCTAssertTrue(app.staticTexts["Goblet squat"].waitForExistence(timeout:5))
+        shot("WebTechnique")
+        tap(app.buttons["Done"])
+        tap(app.buttons["Routines"])
+        shot("WebRoutines")
+        tap(app.buttons["Today"])
+        tap(app.buttons["startWorkout"])
+        tap(app.buttons["set-0"])
+        tap(app.buttons["nextExercise"])
+        XCTAssertTrue(app.staticTexts["Goblet squat"].waitForExistence(timeout:5))
+        tap(app.buttons["set-0"])
+        shot("WebWorkout")
+        tap(app.buttons["set-1"])
+        tap(app.buttons["set-2"])
+        tap(app.buttons["finishWorkout"])
+        tap(app.buttons["Save workout"])
+        XCTAssertTrue(app.staticTexts["workoutSaved"].waitForExistence(timeout:6))
+        shot("WebFinish")
+        tap(app.buttons["leaveFinish"])
+        XCTAssertTrue(app.buttons["leaveFinish"].waitForNonExistence(timeout:6))
+        shot("WebCalendar")
+        tap(app.buttons["Progress"])
+        shot("WebProgress")
+        nudge()
+        nudge()
+        shot("WebChart")
+    }
+
     func testLargestBarre() {
         launch(true,["-UIPreferredContentSizeCategoryName","UICTContentSizeCategoryAccessibilityXXXL"])
         tap(app.buttons["Routines"])
@@ -234,6 +334,9 @@ import XCTest
 
     func testLargestText() {
         launch(true,["-UIPreferredContentSizeCategoryName","UICTContentSizeCategoryAccessibilityXXXL"])
+        tap(app.buttons["short-20"])
+        shot("LargeShort")
+        tap(app.buttons["short-20"])
         tap(app.buttons["Switch routine"])
         tap(app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Strength & Stability,")).firstMatch)
         tap(app.buttons["startWorkout"])

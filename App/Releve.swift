@@ -82,6 +82,7 @@ final class LogWriter: @unchecked Sendable {
                 LookStore.shared.look = AppLook()
                 DancerStore.shared.dancer = Dancer()
                 if CommandLine.arguments.contains("-History") { addHistory() }
+                if CommandLine.arguments.contains("-BackupCheck") { errorText = Self.checkBackups() }
                 return
             }
             #endif
@@ -97,6 +98,34 @@ final class LogWriter: @unchecked Sendable {
     }
 
     #if DEBUG
+    /// Tries the backup rules on real files in a temporary folder. Returns what went wrong, or that all is well.
+    private static func checkBackups() -> String {
+        do {
+            let folder = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            func files() throws -> [String] { try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted() }
+            func read(_ name: String) throws -> String { try String(contentsOf: folder.appending(path: name), encoding: .utf8) }
+            var log = BackupLog()
+            log.use(folder: try folder.bookmarkData(), name: "Test")
+            func save(_ text: String, keep: Int = 7) throws { log = try AutoBackup.write(log, "Test", keep) { Data(text.utf8) } }
+            try save("one")
+            try save("two")
+            let first = log.copies[0].name
+            guard try files() == [first], try read(first) == "two" else { return "The day’s copy wasn’t updated" }
+            // Something else changes the file. It must be left alone from now on.
+            try Data("theirs".utf8).write(to: folder.appending(path: first))
+            try save("two")
+            try save("three")
+            let second = log.copies.last!.name
+            guard second != first, try files().count == 2, try read(first) == "theirs", try read(second) == "three" else { return "A changed copy wasn’t kept" }
+            for i in log.copies.indices { log.copies[i].date -= 3 * 86400 }
+            try save("four", keep: 1)
+            let third = log.copies.last!.name
+            guard try files() == [first, third].sorted(), try read(first) == "theirs", try read(third) == "four" else { return "Old copies weren’t tidied safely" }
+            return "Backups are safe"
+        } catch { return "Backup check failed: \(error)" }
+    }
     /// Sixty weeks of made-up sessions for the interface tests.
     private func addHistory() {
         var sample = data
@@ -136,14 +165,14 @@ final class LogWriter: @unchecked Sendable {
         selectedDate = date
         tab = .calendar
     }
-    func start(_ r: Routine, on day: Date = .now) {
+    func start(_ r: Routine, on day: Date = .now, minutes: Int? = nil) {
         guard !r.moves.isEmpty else { return }
         if let draft = data.draft {
             run = draft
             return
         }
         let date = Day.same(day, .now) ? Date.now : min(day, .now)
-        let session = data.begin(r, on: date)
+        let session = data.begin(r, on: date, minutes: minutes)
         data.draft = session
         run = session
     }

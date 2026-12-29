@@ -8,9 +8,21 @@ struct TodayView: View {
     @State private var selection: Move?
     @State private var choose = false
     @State private var dressing = false
+    /// The minutes chosen for a shorter workout, and the routine they are for.
+    @State private var short: (routine: UUID, minutes: Int)?
 
     private var current: Routine? {
         studio.data.draft?.routine ?? studio.data.routines.first { $0.id == override } ?? studio.data.upcoming(studio.today)?.0
+    }
+
+    private func minutes(_ r: Routine) -> Int? {
+        guard studio.data.draft == nil, let short, short.routine == r.id,
+              r.shortLengths(in:studio.data).contains(short.minutes) else { return nil }
+        return short.minutes
+    }
+    /// What will be trained: the routine, or its shorter version.
+    private func chosen(_ r: Routine) -> Routine {
+        minutes(r).map { r.shortened(to:$0,in:studio.data) } ?? r
     }
 
     var body: some View {
@@ -24,6 +36,7 @@ struct TodayView: View {
                             VStack(alignment: .leading,spacing:22) {
                                 WeekStrip()
                                 hero(r).frame(height:max(258,min(350,(proxy.size.width-66)/3)))
+                                lengths(r)
                                 weekList
                             }.padding(.bottom,26)
                         }.scrollIndicators(.hidden).frame(maxWidth:.infinity)
@@ -39,6 +52,7 @@ struct TodayView: View {
                         WeekStrip()
                         if let r = current {
                             hero(r)
+                            lengths(r)
                             exercises(r)
                         } else {
                             ContentUnavailableView {
@@ -110,6 +124,7 @@ struct TodayView: View {
 
     func hero(_ r: Routine) -> some View {
         let isDraft = studio.data.draft != nil
+        let plan = chosen(r)
         let next = studio.data.upcoming(studio.today)
         let schedule = next?.0.id == r.id && override == nil && !r.days.isEmpty ? next?.1 : nil
         let when = schedule.map { date in
@@ -130,15 +145,17 @@ struct TodayView: View {
                 .padding(.bottom, 7)
             HStack(spacing: 5) {
                 Image(systemName:"clock")
-                Text("~\(r.minutes(in:studio.data)) min")
+                Text("~\(plan.minutes(in:studio.data)) min")
                 Text("·")
-                Text(counted(r.moves.count,"exercise"))
+                Text(counted(plan.moves.count,"exercise"))
             }.font(.fixed(13,.medium)).foregroundStyle(Color.ink.opacity(0.82))
                 .minimumScaleFactor(0.78).lineLimit(1)
             Spacer(minLength: 19)
             Button {
+                let minutes = self.minutes(r)
                 override = nil
-                studio.start(r)
+                short = nil
+                studio.start(r,minutes:minutes)
             } label: {
                 HStack(spacing: 9) {
                     Image(systemName:"play.fill").font(.system(size:12))
@@ -160,8 +177,35 @@ struct TodayView: View {
         .shadow(color: .berryFill.opacity(0.08),radius:9,y:5)
     }
 
-    func exercises(_ r: Routine) -> some View {
-        VStack(alignment: .leading,spacing: 13) {
+    /// Less time today? Trims this workout and leaves the routine as it is.
+    @ViewBuilder private func lengths(_ r: Routine) -> some View {
+        let choices = r.shortLengths(in:studio.data)
+        if studio.data.draft == nil && !choices.isEmpty {
+            let picked = minutes(r)
+            VStack(alignment:.leading,spacing:9) {
+                Text("Short on time?").font(.subheadline.bold())
+                HStack(spacing:8) {
+                    ForEach(choices,id:\.self) { n in
+                        let on = picked == n
+                        Button { short = on ? nil : (r.id,n) } label: {
+                            Text("\(n) min").font(.fixed(14,.bold,.chosen(or:.rounded))).lineLimit(1).minimumScaleFactor(0.7)
+                                .foregroundStyle(on ? .white : Color.berry).frame(maxWidth:.infinity,minHeight:44)
+                                .background(on ? Color.berryFill : Color.petal,in:Capsule())
+                        }.accessibilityLabel("\(n) minutes").accessibilityAddTraits(on ? .isSelected : [])
+                            .accessibilityIdentifier("short-\(n)")
+                    }
+                }
+                if picked != nil {
+                    Text("Fewer sets, and fewer exercises if needed, for this workout only. Tap again for the full routine.")
+                        .font(.footnote).foregroundStyle(Color.muted).fixedSize(horizontal:false,vertical:true)
+                }
+            }.frame(maxWidth:.infinity,alignment:.leading).panel(14,radius:18)
+        }
+    }
+
+    func exercises(_ routine: Routine) -> some View {
+        let r = chosen(routine)
+        return VStack(alignment: .leading,spacing: 13) {
             HStack {
                 Text("Exercises").display(25)
                 Spacer()
@@ -170,7 +214,7 @@ struct TodayView: View {
                         HStack(spacing: 5) { Text("Switch routine"); Image(systemName:"chevron.down").font(.caption.bold()) }
                             .font(.subheadline.weight(.semibold)).foregroundStyle(Color.berry)
                     }
-                    Button { edit = r } label: {
+                    Button { edit = routine } label: {
                         Image(systemName:"pencil").font(.system(size:16,weight:.semibold)).foregroundStyle(Color.berry)
                             .frame(width:34,height:34).background(Color.petal,in:Circle())
                     }.accessibilityLabel("Edit routine")

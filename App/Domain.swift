@@ -462,6 +462,50 @@ struct Routine: Codable, Identifiable, Equatable {
             moves[i].transition = move.transition
         }
     }
+    static let shortLengths = [20, 30, 40]
+    /// The shorter versions worth offering, in minutes.
+    func shortLengths(in data: TrainingData) -> [Int] {
+        let full = minutes(in: data)
+        return Self.shortLengths.filter { $0 + 5 <= full && shortened(to: $0, in: data).minutes(in: data) <= $0 }
+    }
+    /// The same routine for a day with less time. It takes away sets first, then exercises for areas that
+    /// something else still trains, starting from the end. Exercises in a superset stay together.
+    func shortened(to limit: Int, in data: TrainingData) -> Routine {
+        var short = self
+        short.moves = ordered
+        var fits: Bool { short.minutes(in: data) <= limit }
+        /// Regular exercises, with each superset as one group.
+        var groups: [[Move]] {
+            short.moves.filter { !$0.finisher }.reduce(into: []) { all, move in
+                if let set = move.superset, all.last?.last?.superset == set { all[all.count - 1].append(move) }
+                else { all.append([move]) }
+            }
+        }
+        func drop(_ group: [Move]) {
+            let ids = Set(group.map(\.id))
+            short.moves.removeAll { ids.contains($0.id) }
+        }
+        while !fits, short.rounds > 1 {
+            let rounds = short.rounds - 1
+            for i in short.moves.indices where short.moves[i].finisher { short.moves[i].sets = min(rounds, short.moves[i].sets) }
+        }
+        // One set less at a time, from the last exercise up, but never below two.
+        while !fits, let most = groups.flatMap({ $0 }).map(\.sets).max(), most > 2 {
+            for group in groups.reversed() where !fits {
+                let ids = Set(group.map(\.id))
+                for i in short.moves.indices where ids.contains(short.moves[i].id) && short.moves[i].sets == most { short.moves[i].sets -= 1 }
+            }
+        }
+        while !fits, short.moves.filter(\.finisher).count > 2, let last = short.moves.last { drop([last]) }
+        func area(_ move: Move) -> String { data.exercise(move.id).group }
+        while !fits, let spare = groups.last(where: { group in
+            let others = Set(groups.filter { $0 != group }.flatMap { $0 }.map(area))
+            return group.allSatisfy { others.contains(area($0)) }
+        }) { drop(spare) }
+        while !fits, short.moves.contains(where: { !$0.finisher }), let last = short.moves.last, last.finisher { drop([last]) }
+        while !fits, groups.count > 1, let last = groups.last { drop(last) }
+        return short
+    }
     func minutes(in data: TrainingData) -> Int {
         var seconds = 0
         var timed = Set<UUID>()
@@ -503,6 +547,8 @@ struct Entry: Codable, Equatable, Identifiable {
     var target: Move
     var sets: [LoggedSet]
     var effort = Effort.steady
+    /// A shorter workout left out some of the usual sets.
+    var short: Bool?
     var id: String { target.id }
     var completed: [LoggedSet] { sets.filter(\.done) }
     var finished: Bool { completed.count == target.sets }
@@ -801,6 +847,9 @@ struct TrainingData: Codable, Equatable {
             }
             return Plan(kg: load, count: move.low, reason: "Work at an easier pace or reduce the load. Keep control throughout.", stage: "Ease back")
         }
+        if entry.short == true && entry.finished && entry.uniform && entry.completed.count < move.sets {
+            return Plan(kg: load, count: base, reason: "Last time was a shorter workout. Carry on from the same place.", stage: "Carry on")
+        }
         if !entry.finished || !entry.uniform || entry.completed.count < move.sets {
             return Plan(kg: load, count: move.low, reason: "Build up to all the planned sets at a consistent effort before increasing.", stage: "Repeat")
         }
@@ -811,7 +860,8 @@ struct TrainingData: Codable, Equatable {
         guard let w = load, w > 0 else {
             return Plan(kg: load, count: base, reason: "Stay at the top of your range and focus on smooth, controlled technique.", stage: "Maintain")
         }
-        let prior = history.dropFirst().first
+        // A shorter workout doesn’t count toward more weight, and doesn’t undo the full one before it.
+        let prior = history.dropFirst().first { $0.entry.short != true }
         let qualifies = entry.qualifies(for: move) && prior?.entry.qualifies(for: move) == true &&
             abs(unit.fitted(prior?.entry.last?.kg ?? 0) - w) < 0.001 &&
             !Day.same(recent.date, prior?.date ?? recent.date) &&
@@ -823,8 +873,19 @@ struct TrainingData: Codable, Equatable {
         return Plan(kg: w, count: base, reason: why, stage: "Hold weight")
     }
 
-    func begin(_ r: Routine, on date: Date = .now) -> Workout {
-        Workout(routine: r, date: date, entries: r.ordered.map { entry($0, on: date) })
+    /// Give a number of minutes for a shorter version. The weights and reps still come from the full routine.
+    func begin(_ r: Routine, on date: Date = .now, minutes: Int? = nil) -> Workout {
+        guard let minutes else { return Workout(routine: r, date: date, entries: r.ordered.map { entry($0, on: date) }) }
+        let short = r.shortened(to: minutes, in: self)
+        return Workout(routine: short, date: date, entries: short.ordered.map { move in
+            let full = r.moves.first { $0.id == move.id } ?? move
+            var entry = entry(full, on: date)
+            guard move.sets < full.sets else { return entry }
+            entry.target = move
+            entry.sets = Array(entry.sets.prefix(move.sets))
+            entry.short = true
+            return entry
+        })
     }
     /// The sets to start with, filled in with the suggested weight and reps.
     func entry(_ move: Move, on date: Date) -> Entry {
