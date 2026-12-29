@@ -13,12 +13,14 @@ import UserNotifications
     private var enabled: Bool { UserDefaults.standard.object(forKey: Self.setting) as? Bool ?? true }
 
     /// Replaces the previous alarms. Pass none to cancel them.
-    func set(_ all: [Bell]) {
+    /// Without notifications they only sound while the app is open.
+    func set(_ all: [Bell], notify: Bool = true) {
         wait?.cancel()
         bells = []
         let center = UNUserNotificationCenter.current()
         center.removePendingNotificationRequests(withIdentifiers: ids)
-        let next = Array(all.filter { $0.date > .now }.prefix(ids.count))
+        let coming = all.filter { $0.date > .now }
+        let next = notify ? Array(coming.prefix(ids.count)) : coming
         guard enabled, !next.isEmpty else { return }
         bells = next
         wait = Task {
@@ -32,6 +34,7 @@ import UserNotifications
             }
             bells = []
         }
+        guard notify else { return }
         #if DEBUG
         // The permission prompt would cover the screen during UI tests.
         if CommandLine.arguments.contains("-UITest") { return }

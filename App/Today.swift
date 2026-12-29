@@ -24,7 +24,6 @@ struct TodayView: View {
                             VStack(alignment: .leading,spacing:22) {
                                 WeekStrip()
                                 hero(r).frame(height:max(258,min(350,(proxy.size.width-66)/3)))
-                                WeekSummary()
                                 weekList
                             }.padding(.bottom,26)
                         }.scrollIndicators(.hidden).frame(maxWidth:.infinity)
@@ -41,7 +40,6 @@ struct TodayView: View {
                         if let r = current {
                             hero(r)
                             exercises(r)
-                            WeekSummary()
                         } else {
                             ContentUnavailableView {
                                 VStack(spacing: 12) { Figure(picture: "wave").frame(width: 130, height: 150); Text("Build your first routine") }
@@ -244,23 +242,6 @@ struct WeekStrip: View {
                     }.accessibilityLabel("\(d.formatted(date:.complete,time:.omitted)), \(done ? "completed" : planned ? "planned" : "rest")")
                 }
             }
-        }
-    }
-}
-
-struct WeekSummary: View {
-    @Environment(Studio.self) var studio
-    var body: some View {
-        Button { studio.tab = .progress } label: {
-            HStack(spacing:13) {
-                Image(systemName:"chart.line.uptrend.xyaxis").iconButton(44)
-                VStack(alignment:.leading, spacing:5) {
-                    Text("Your weight plan").font(.headline)
-                    Text("See targets for the week").font(.subheadline).foregroundStyle(Color.muted)
-                }
-                Spacer()
-                Image(systemName:"arrow.right").foregroundStyle(Color.berry)
-            }.panel(16,fill:.blush)
         }
     }
 }

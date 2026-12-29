@@ -327,6 +327,99 @@ func checkCustom() {
     precondition(data.extra.isEmpty && data.seeds.isEmpty && data.memos.isEmpty && data.canRestore)
 }
 
+/// Weights typed in one unit read well in the other.
+func checkUnits() {
+    let kg = Mass.kg, lb = Mass.lb
+    precondition(lb.display(40) == "88" && lb.display(60) == "132.5" && lb.display(0) == "0" && lb.display(0.1) == "0.5")
+    precondition(kg.display(lb.parse("135")!) == "61" && kg.display(lb.parse("45")!) == "20.5")
+    // Whatever someone typed stays exactly as it was in its own unit.
+    for n in 1...20000 {
+        let typed = Double(n) / 100
+        precondition(kg.display(kg.parse(typed.tidy)!) == typed.tidy && lb.display(lb.parse(typed.tidy)!) == typed.tidy)
+        for unit in Mass.allCases {
+            let shown = unit.fitted(unit == .kg ? lb.parse(typed.tidy)! : typed)
+            precondition(unit.fitted(shown) == shown && abs(shown - (unit == .kg ? lb.parse(typed.tidy)! : typed)) <= 0.2501 || typed < 1.2)
+        }
+    }
+    var data = TrainingData()
+    data.save({
+        var w = data.begin(Routine(name:"Lift",moves:[Move("rdl",3,8,10)]),on:Day.plus(-2,.now))
+        w.entries[0].sets = Array(repeating:LoggedSet(kg:60,count:8,done:true),count:3)
+        return w
+    }())
+    let kept = data.log
+    data.unit = .lb
+    data.fitSteps()
+    let next = data.begin(Routine(name:"Lift",moves:[Move("rdl",3,8,10)]))
+    precondition(lb.display(next.entries[0].sets[0].kg!) == "132.5" && abs(next.entries[0].sets[0].kg! * lb.factor - 132.5) < 0.0001)
+    data.unit = .kg
+    data.fitSteps()
+    precondition(data.log == kept && data.plan(Move("rdl",3,8,10)).kg == 60)
+}
+
+/// The follow-along barre class.
+func checkBarre() throws {
+    let zero = Date(timeIntervalSince1970:1_800_000_000)
+    func at(_ s: Double) -> Date { zero.addingTimeInterval(s) }
+    for length in BarreClass.Length.allCases {
+        let plan = BarreClass(length)
+        precondition(plan.steps.allSatisfy { Catalog.byID[$0.id]?.group == "Ballet" && $0.count > 0 && $0.pace > 0 })
+        precondition(plan.steps.allSatisfy { ($0.pace == 1) == (Catalog.byID[$0.id]!.measure == .sec) })
+        precondition(abs(plan.parts.reduce(0) { $0 + $1.seconds } - plan.length) < 0.001 && plan.parts.map(\.end) == plan.parts.map(\.end).sorted())
+        // Watching it through logs every set, and the log stays valid.
+        let run = ClassRun(plan,now:zero)
+        precondition(!run.isOver(at(plan.length - 1)) && run.isOver(at(plan.length)))
+        let made = run.workout(at(plan.length))!
+        precondition(made.count == plan.steps.count && made.total == made.count && made.minutes == length.minutes && Set(made.entries.map(\.id)).count == made.entries.count)
+        var data = TrainingData()
+        data.save(made)
+        let copy = try JSONDecoder().decode(TrainingData.self,from:JSONEncoder().encode(data))
+        // The date is made up, so only the shape is checked here.
+        precondition(copy == data && made.entries.map(\.target) == made.routine.ordered)
+    }
+    precondition(BarreClass.Length.allCases.map(\.minutes) == [6,11,23], "\(BarreClass.Length.allCases.map(\.minutes))")
+    precondition(abs(BarreClass(.full,speed:10).length * 10 - BarreClass(.full).length) < 0.001)
+
+    var run = ClassRun(BarreClass(.short),now:zero)
+    precondition(run.rep(at(3)) == nil && run.rep(at(8.1))! == (1,true) && run.rep(at(12))! == (1,false) && run.rep(at(55.9))! == (8,false))
+    precondition(run.workout(at(50)) == nil && run.workout(at(56))!.entries.map(\.id) == ["first"])
+    precondition(run.bells(at(0)).count == run.plan.parts.count && run.bells(at(9)).first!.date == at(56))
+    // Time stands still during a pause.
+    run.pause(at(60))
+    precondition(run.elapsed(at(500)) == 60 && run.bells(at(500)).isEmpty)
+    run.resume(at(500))
+    precondition(run.elapsed(at(510)) == 70)
+    // A skipped move isn’t logged. Going back gives another chance.
+    run.skip(at(510))
+    precondition(run.elapsed(at(510)) == run.plan.start(of:2) && run.workout(at(510))!.entries.map(\.id) == ["first"])
+    run.back(at(511))
+    precondition(run.elapsed(at(511)) == run.plan.start(of:1) && run.workout(at(511 + 56))!.entries.map(\.id) == ["first","second"])
+    run.back(at(531))
+    precondition(run.elapsed(at(531)) == run.plan.start(of:1))
+    run.pause(at(531))
+    for _ in run.plan.steps { run.skip(at(531)) }
+    precondition(run.isOver(at(531)) && run.workout(at(531))!.entries.map(\.id) == ["first"])
+    var none = ClassRun(BarreClass(.short),now:zero)
+    for _ in 0..<9 { none.skip(at(0)) }
+    none.back(at(0))
+    precondition(none.isOver(at(0)) && none.workout(at(0)) == nil)
+
+    // A class counts for the calendar and streak, and leaves targets and bests alone.
+    var data = TrainingData()
+    let move = Move("first",2,8,12)
+    data.save({
+        var w = data.begin(Routine(name:"Ballet",moves:[move]),on:Day.plus(-1,.now))
+        w.entries[0].sets = Array(repeating:LoggedSet(kg:nil,count:7,done:true),count:2)
+        return w
+    }())
+    let before = data.plan(move).count
+    var past = ClassRun(BarreClass(.short),now:Date.now.addingTimeInterval(-600))
+    past.pause()
+    data.save(past.workout()!)
+    precondition(data.log.count == 2 && data.plan(move).count == before && data.history("first").count == 1 && data.newBests(in:data.log[0]).isEmpty)
+    precondition(data.canRestore && data.review(.now).sets >= 6 && data.streak(.now) >= 1)
+}
+
 /// Suggested warm-up sets, the weekly summary and the longer progress chart.
 func checkReview() {
     var data = TrainingData()
@@ -499,7 +592,7 @@ func checkReview() {
         precondition(data.history("goblet",before:Day.plus(-11,now)).count == 1)
         precondition(data.history("goblet",excluding:hard.id).first?.entry.last?.kg == 20)
         let lb = Mass.lb
-        precondition(abs(lb.parse("22,05")! - 10) < 0.01 && lb.display(10) == "22.05")
+        precondition(abs(lb.parse("22,05")! - 10) < 0.01 && lb.display(10) == "22")
         precondition(lb.parse("-2") == nil && lb.parse("nan") == nil)
         let english = Locale(identifier:"en_US"), german = Locale(identifier:"de_DE")
         precondition(Mass.kg.parse("1,234",locale:english) == 1234 && abs(lb.parse("1,234",locale:english)! * lb.factor - 1234) < 0.001)
@@ -564,8 +657,10 @@ func checkReview() {
         checkSessionChanges()
         checkHolds()
         checkCustom()
+        checkUnits()
+        try checkBarre()
         try checkLook()
         try checkDancer()
-        print("Passed session change, hold timer, custom exercise, warm-up, weekly summary, chart range, routine, circuit, load, history, unit, persistence, older save, streak, personal best, plate, correction and colour checks.")
+        print("Passed barre class, unit, session change, hold timer, custom exercise, warm-up, weekly summary, chart range, routine, circuit, load, history, unit, persistence, older save, streak, personal best, plate, correction and colour checks.")
     }
 }

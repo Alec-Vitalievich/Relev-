@@ -44,6 +44,7 @@ final class LogWriter: @unchecked Sendable {
     var today = Date.now
     var selectedDate = Date.now
     var run: Workout?
+    var barre: BarreClass.Length?
     var errorText: String?
     var data = TrainingData() { didSet { persist() } }
     let file: URL
@@ -230,6 +231,7 @@ struct Root: View {
         .fullScreenCover(item: $studio.run) { w in
             WorkoutView(session: w, editing: studio.data.log.contains(where: { $0.id == w.id }))
         }
+        .fullScreenCover(item: $studio.barre) { BarreScreen(length: $0) }
         .alert("Storage", isPresented: Binding(get: { studio.errorText != nil }, set: { if !$0 { studio.errorText = nil } })) {
             Button("OK") { studio.errorText = nil }
         } message: { Text(studio.errorText ?? "") }

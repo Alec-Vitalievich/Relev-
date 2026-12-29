@@ -40,7 +40,14 @@ func counted(_ n: Int, _ noun: String) -> String { "\(n) \(noun)\(n == 1 ? "" : 
 enum Mass: String, Codable, CaseIterable {
     case kg, lb
     var factor: Double { self == .kg ? 1 : 1 / 0.45359237 }
-    func display(_ kg: Double) -> String { (kg * factor).tidy }
+    /// A weight typed in the other unit, as the nearest half here: 40 kg becomes 88 lb, not 88.18.
+    /// A weight typed in this unit has at most two decimals, and stays as it is.
+    func fitted(_ kg: Double) -> Double {
+        let hundredths = kg * factor * 100
+        guard kg > 0, abs(hundredths - hundredths.rounded()) > 0.000_1 else { return kg }
+        return max(0.5, (kg * factor * 2).rounded() / 2) / factor
+    }
+    func display(_ kg: Double) -> String { (fitted(kg) * factor).tidy }
     func label(_ kg: Double) -> String { display(kg) + " " + rawValue }
     func parse(_ input: String, locale: Locale = .current) -> Double? {
         var text = input
@@ -102,6 +109,146 @@ struct Hold: Equatable {
             default: Bell(date: part.end, title: "Time’s up", text: "Check off your set in Relevé.")
             }
         }
+    }
+}
+
+/// A follow-along class at the barre: one move after another, at a set tempo.
+struct BarreClass: Equatable {
+    enum Length: String, CaseIterable, Identifiable {
+        case short = "Short", full = "Full", double = "Two rounds"
+        var id: Self { self }
+        var minutes: Int { Int((BarreClass(self).length / 60).rounded()) }
+    }
+    struct Step: Equatable {
+        var id: String
+        /// Reps on each side, or seconds for a hold.
+        var count: Int
+        /// Seconds for each rep.
+        var pace: Double
+    }
+    enum Stage: Equatable { case ready, side(Int), change }
+    struct Part: Equatable {
+        var step: Int
+        var stage: Stage
+        var seconds: Double
+        var end: Double
+    }
+    let steps: [Step]
+    let parts: [Part]
+    var length: Double { parts.last?.end ?? 0 }
+
+    /// Speed is for tests. At 10, a class runs ten times as fast.
+    init(_ length: Length, speed: Double = 1) {
+        let short = [
+            Step(id: "first", count: 8, pace: 6), Step(id: "second", count: 8, pace: 6),
+            Step(id: "front", count: 8, pace: 4), Step(id: "tendu", count: 8, pace: 4),
+            Step(id: "rise", count: 10, pace: 5), Step(id: "hold", count: 20, pace: 1)
+        ]
+        let full = Array(short[0...3]) + [
+            Step(id: "brush", count: 12, pace: 3), Step(id: "retire", count: 8, pace: 5),
+            Step(id: "rise", count: 10, pace: 5), Step(id: "parallel", count: 10, pace: 5),
+            Step(id: "balance", count: 30, pace: 1), Step(id: "hold", count: 20, pace: 1)
+        ]
+        let chosen = length == .short ? short : length == .full ? full : full + full
+        var parts = [Part](), end = 0.0
+        func add(_ step: Int, _ stage: Stage, _ seconds: Double) {
+            end += seconds / speed
+            parts.append(Part(step: step, stage: stage, seconds: seconds / speed, end: end))
+        }
+        for (i, step) in chosen.enumerated() {
+            let work = Double(step.count) * step.pace
+            add(i, .ready, 8)
+            add(i, .side(1), work)
+            if Catalog.byID[step.id]?.side == true {
+                add(i, .change, 5)
+                add(i, .side(2), work)
+            }
+        }
+        steps = chosen
+        self.parts = parts
+    }
+    func start(of step: Int) -> Double { parts.first { $0.step == step }.map { $0.end - $0.seconds } ?? 0 }
+    func end(of step: Int) -> Double { parts.last { $0.step == step }?.end ?? 0 }
+    func part(at time: Double) -> Part? { parts.first { $0.end > time } }
+}
+
+/// Someone taking a barre class. Pausing and skipping keep track of what was done.
+struct ClassRun: Equatable {
+    let plan: BarreClass
+    let started: Date
+    private var played = 0.0
+    private var since: Date?
+    private var missed: Set<Int> = []
+
+    init(_ plan: BarreClass, now: Date = .now) {
+        self.plan = plan
+        started = now
+        since = now
+    }
+    var paused: Bool { since == nil }
+    func elapsed(_ now: Date) -> Double {
+        min(plan.length, played + max(0, since.map { now.timeIntervalSince($0) } ?? 0))
+    }
+    func isOver(_ now: Date) -> Bool { elapsed(now) >= plan.length }
+
+    mutating func pause(_ now: Date = .now) {
+        played = elapsed(now)
+        since = nil
+    }
+    mutating func resume(_ now: Date = .now) {
+        if paused { since = now }
+    }
+    private mutating func jump(to time: Double, _ now: Date) {
+        played = time
+        if !paused { since = now }
+    }
+    /// Goes to the next move. The one on screen doesn’t count.
+    mutating func skip(_ now: Date = .now) {
+        guard let step = plan.part(at: elapsed(now))?.step else { return }
+        missed.insert(step)
+        jump(to: plan.end(of: step), now)
+    }
+    /// Goes to the start of this move, or to the move before when this one has only just begun.
+    mutating func back(_ now: Date = .now) {
+        let time = elapsed(now)
+        guard let step = plan.part(at: time)?.step else { return }
+        let target = time - plan.start(of: step) < 3 ? max(0, step - 1) : step
+        for step in target...step { missed.remove(step) }
+        jump(to: plan.start(of: target), now)
+    }
+    /// A sound at every change that is still to come.
+    func bells(_ now: Date = .now) -> [Bell] {
+        guard !paused else { return [] }
+        let time = elapsed(now)
+        return plan.parts.filter { $0.end > time }
+            .map { Bell(date: now.addingTimeInterval($0.end - time), title: "Barre class", text: "Next move.") }
+    }
+    /// Which rep of how many, starting at 1, and whether the move is on its way out or back.
+    func rep(_ now: Date) -> (number: Int, active: Bool)? {
+        let time = elapsed(now)
+        guard let part = plan.part(at: time), case .side = part.stage else { return nil }
+        let step = plan.steps[part.step], into = 1 - (part.end - time) / part.seconds
+        guard step.pace > 1 else { return (1, true) }
+        let reps = max(0, into) * Double(step.count)
+        return (min(step.count, Int(reps) + 1), reps.truncatingRemainder(dividingBy: 1) < 0.5)
+    }
+
+    /// The moves that were finished, ready for the log. Nil when there are none.
+    func workout(_ now: Date = .now) -> Workout? {
+        let time = elapsed(now)
+        var order = [String](), done = [String: (count: Int, sets: Int)]()
+        for (i, step) in plan.steps.enumerated() where !missed.contains(i) && plan.end(of: i) <= time + 0.001 {
+            if done[step.id] == nil { order.append(step.id) }
+            done[step.id] = (step.count, (done[step.id]?.sets ?? 0) + 1)
+        }
+        guard !order.isEmpty else { return nil }
+        let moves = order.map { Move($0, done[$0]!.sets, done[$0]!.count, nil, 0) }
+        var workout = Workout(routine: Routine(name: "Barre class", cover: "Barre", moves: moves), date: started, entries: moves.map {
+            Entry(target: $0, sets: Array(repeating: LoggedSet(kg: nil, count: $0.low, done: true), count: $0.sets))
+        })
+        workout.finished = now
+        workout.barre = true
+        return workout
     }
 }
 
@@ -410,6 +557,8 @@ struct Workout: Identifiable, Codable, Equatable {
     var pausedRest: Int?
     /// When the latest set was checked while training. Older and filled-in workouts don’t have one.
     var finished: Date?
+    /// A follow-along barre class. It counts for the calendar and streak, but not for targets or bests.
+    var barre: Bool?
 
     static let mostSets = 15
     /// How long the workout took, or nil when it was put aside for hours.
@@ -582,7 +731,7 @@ struct TrainingData: Codable, Equatable {
     }
     func history(_ id: String, before: Date = .distantFuture, excluding: UUID? = nil) -> [(date: Date, entry: Entry)] {
         log.compactMap { w in
-            guard w.date <= before, w.id != excluding,
+            guard w.date <= before, w.id != excluding, w.barre != true,
                   let e = w.entries.first(where: { $0.id == id }), e.last != nil else { return nil }
             return (w.date, e)
         }
@@ -597,7 +746,7 @@ struct TrainingData: Codable, Equatable {
         // Name the set when the others use a different weight.
         let mixed = entry.sets.contains { $0.kg != kg }
         let name = mixed ? (entry.target.finisher ? "Round" : "Set") + " \(i + 1) · " : ""
-        guard let load = BarLoad(kg * unit.factor, bar: bar.weight, plates: bar.plates) else {
+        guard let load = BarLoad(unit.fitted(kg) * unit.factor, bar: bar.weight, plates: bar.plates) else {
             return name + "Lighter than your \(bar.weight.tidy) \(unit.rawValue) bar"
         }
         return name + (load.exact ? "" : "Closest: \(load.total.tidy) \(unit.rawValue) · ") + load.text
@@ -613,7 +762,8 @@ struct TrainingData: Codable, Equatable {
     }
     /// The exercises in this workout that beat every earlier session. A first session sets the starting point.
     func newBests(in workout: Workout) -> Set<String> {
-        Set(workout.entries.filter { entry in
+        guard workout.barre != true else { return [] }
+        return Set(workout.entries.filter { entry in
             guard let set = entry.best,
                   let earlier = best(entry.id, before: workout.date, excluding: workout.id) else { return false }
             return set.beats(earlier.set)
@@ -632,13 +782,13 @@ struct TrainingData: Codable, Equatable {
         let history = history(move.id, before: date, excluding: excluding)
         let required = ex.gear.weighted && ex.gear != .optional
         guard let recent = history.first, let last = recent.entry.last else {
-            let seed = seeds[ex.id] ?? (ex.gear == .optional ? 0 : nil)
+            let seed = seeds[ex.id].map(unit.fitted) ?? (ex.gear == .optional ? 0 : nil)
             let hint = required ? "Start light. Pick a load you can control with two good reps left." :
                 "Start at the lower end. Keep the movement smooth and comfortable."
             return Plan(kg: seed, count: move.low, reason: hint, stage: "First session")
         }
         let entry = recent.entry
-        let load = last.kg
+        let load = last.kg.map(unit.fitted)
         let increment = ex.gear == .bar ? barIncrement : self.increment
         let lowest = entry.completed.map(\.count).min() ?? move.low
         let base = min(move.high, max(move.low, lowest))
@@ -663,7 +813,7 @@ struct TrainingData: Codable, Equatable {
         }
         let prior = history.dropFirst().first
         let qualifies = entry.qualifies(for: move) && prior?.entry.qualifies(for: move) == true &&
-            abs((prior?.entry.last?.kg ?? 0) - w) < 0.001 &&
+            abs(unit.fitted(prior?.entry.last?.kg ?? 0) - w) < 0.001 &&
             !Day.same(recent.date, prior?.date ?? recent.date) &&
             !Day.same(recent.date, date) && Day.plus(21, prior?.date ?? .distantPast) >= recent.date
         if qualifies && increment <= w * 0.10 + 0.00001 {
@@ -738,7 +888,7 @@ extension TrainingData {
         let ex = exercise(entry.id)
         guard ex.measure == .reps, ex.gear.weighted, ex.gear != .optional, !entry.target.finisher,
               entry.completed.isEmpty, let kg = entry.sets.first?.kg, kg >= 5 else { return [] }
-        let goal = kg * unit.factor
+        let goal = unit.fitted(kg) * unit.factor
         var steps: [(part: Double, reps: Int)] = kg < 10 ? [(0.5, 8)] : [(0.5, 8), (0.75, 4)]
         if ex.gear == .bar { steps = [(0, 8), (0.5, 6), (0.75, 3)] }
         let size = (ex.gear == .bar ? barIncrement : increment) * unit.factor
@@ -766,7 +916,7 @@ extension TrainingData {
     /// The plates for a warm-up set, or nil when the exercise doesn’t use a bar.
     func plates(for set: LoggedSet, _ exercise: Exercise) -> String? {
         guard exercise.gear == .bar, let kg = set.kg else { return nil }
-        return BarLoad(kg * unit.factor, bar: bar.weight, plates: bar.plates)?.text
+        return BarLoad(unit.fitted(kg) * unit.factor, bar: bar.weight, plates: bar.plates)?.text
     }
 
     /// Weight times reps for the checked sets, in kilograms.
