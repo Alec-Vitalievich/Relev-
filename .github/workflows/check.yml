@@ -6,25 +6,31 @@ on:
       tests:
         description: Interface tests to run, with spaces between them. Leave empty for all.
         default: ''
+      over:
+        description: The version to update over, as a branch or tag such as v1.10.0.
+        default: main
+      runner:
+        description: The Mac to use. macos-26-intel is often free sooner, but too slow to pass the logic checks (they time the plate sums).
+        default: macos-26
 permissions:
   contents: read
 concurrency:
-  group: check-${{ github.ref }}
+  group: check-${{ github.ref }}-${{ inputs.runner }}
   cancel-in-progress: true
 jobs:
   build:
-    runs-on: macos-26
-    timeout-minutes: 70
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 150
     env:
       TESTS: ${{ inputs.tests }}
     steps:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      # The published version, to test updating over what it saved.
+      # An earlier version, to test updating over what it saved.
       - uses: actions/checkout@v6
         with:
-          ref: main
+          ref: ${{ inputs.over }}
           path: published
           persist-credentials: false
       - name: Choose Xcode and an iPhone
