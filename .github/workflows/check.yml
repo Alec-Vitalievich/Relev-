@@ -10,7 +10,7 @@ on:
         description: The version to update over, as a branch or tag such as v1.10.0.
         default: main
       runner:
-        description: The Mac to use. macos-26-intel is slower, and often free sooner.
+        description: The Mac to use. macos-26-intel is often free sooner, but too slow to pass the logic checks (they time the plate sums).
         default: macos-26
 permissions:
   contents: read
