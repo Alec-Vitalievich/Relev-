@@ -221,6 +221,17 @@ import XCTest
         shot("UpdatedDraft")
     }
 
+    func testLargestBarre() {
+        launch(true,["-UIPreferredContentSizeCategoryName","UICTContentSizeCategoryAccessibilityXXXL"])
+        tap(app.buttons["Routines"])
+        let short = app.buttons["barre-Short"]
+        for _ in 0..<8 where !short.isHittable { app.swipeUp() }
+        shot("LargeBarreCard")
+        tap(short)
+        tap(app.buttons["Pause class"])
+        shot("LargeBarre")
+    }
+
     func testLargestText() {
         launch(true,["-UIPreferredContentSizeCategoryName","UICTContentSizeCategoryAccessibilityXXXL"])
         tap(app.buttons["Switch routine"])
@@ -258,6 +269,71 @@ import XCTest
         XCTAssertEqual(app.textFields["weight-1"].value as? String,"62,5")
         XCTAssertTrue(app.staticTexts["Each side: 20 + 1,25"].waitForExistence(timeout:5))
         shot("CommaWeights")
+    }
+
+    func testBarreClass() {
+        launch(true,["-FastClass"])
+        XCTAssertFalse(app.staticTexts["Your weight plan"].exists)
+        tap(app.buttons["Routines"])
+        let short = app.buttons["barre-Short"]
+        for _ in 0..<6 where !short.isHittable { app.swipeUp() }
+        shot("BarreCard")
+        tap(short)
+        tap(app.buttons["Pause class"])
+        XCTAssertTrue(app.buttons["Resume class"].waitForExistence(timeout:4))
+        shot("BarrePaused")
+        tap(app.buttons["Skip move"])
+        XCTAssertTrue(app.staticTexts["Move 2 of 6"].waitForExistence(timeout:4))
+        tap(app.buttons["Back"])
+        XCTAssertTrue(app.staticTexts["Move 1 of 6"].waitForExistence(timeout:4))
+        tap(app.buttons["Resume class"])
+        XCTAssertTrue(app.staticTexts["Move 3 of 6"].waitForExistence(timeout:20))
+        shot("BarreClass")
+        XCTAssertTrue(app.staticTexts["workoutSaved"].waitForExistence(timeout:60))
+        shot("BarreFinish")
+        tap(app.buttons["leaveFinish"])
+        XCTAssertTrue(app.buttons["savedWorkout"].waitForExistence(timeout:6))
+        XCTAssertTrue(app.buttons["leaveFinish"].waitForNonExistence(timeout:6))
+        shot("BarreCalendar")
+        tap(app.buttons["savedWorkout"])
+        XCTAssertTrue(app.staticTexts["Barre class"].waitForExistence(timeout:5))
+        shot("BarreDetails")
+        tap(app.buttons["Done"])
+        tap(app.buttons["Progress"])
+        XCTAssertTrue(app.staticTexts["Weekly weight plan"].waitForExistence(timeout:5))
+        shot("BarreProgress")
+        // Leaving early keeps nothing when no move was finished.
+        tap(app.buttons["Routines"])
+        for _ in 0..<6 where !short.isHittable { app.swipeUp() }
+        tap(short)
+        tap(app.buttons["Leave class"])
+        tap(app.alerts.buttons["Leave without saving"])
+        XCTAssertTrue(app.buttons["Leave class"].waitForNonExistence(timeout:6))
+    }
+
+    func testPoundsReadWell() {
+        launch()
+        tap(app.buttons["Switch routine"])
+        tap(app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Strength & Stability,")).firstMatch)
+        tap(app.buttons["startWorkout"])
+        tap(app.buttons["workoutList"])
+        tap(app.buttons["jump-rdl"])
+        XCTAssertTrue(app.buttons["jump-rdl"].waitForNonExistence(timeout:6))
+        let weight = app.textFields["weight-0"]
+        reveal(weight)
+        tap(weight)
+        weight.typeText("40")
+        if app.buttons["Done"].isHittable { app.buttons["Done"].tap() }
+        tap(app.buttons["Save for later"])
+        XCTAssertTrue(app.buttons["finishWorkout"].waitForNonExistence(timeout:6))
+        tap(app.buttons["Settings"])
+        tap(app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Unit")).firstMatch)
+        tap(app.buttons["Pounds"])
+        tap(app.buttons["Done"])
+        tap(app.buttons["startWorkout"])
+        XCTAssertTrue(weight.waitForExistence(timeout:6))
+        XCTAssertEqual(weight.value as? String,"88")
+        shot("Pounds")
     }
 
     func testHoldTimer() {

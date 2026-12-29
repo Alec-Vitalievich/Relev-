@@ -43,7 +43,7 @@ struct ProgressScreen: View {
                 }.panel(13,fill:.blush)
                 if !data.log.isEmpty {
                     WeekReviewCard()
-                    chart
+                    if data.log.contains(where:{ $0.barre != true }) { chart }
                 }
                 VStack(alignment:.leading,spacing:7) {
                     Text("Weekly weight plan").display(25)
@@ -108,7 +108,7 @@ struct ProgressScreen: View {
     }
 
     var chart: some View {
-        let ids = Set(data.log.flatMap { $0.entries.filter { $0.last != nil }.map(\.id) })
+        let ids = Set(data.log.filter { $0.barre != true }.flatMap { $0.entries.filter { $0.last != nil }.map(\.id) })
         let options = data.library.filter { ids.contains($0.id) }.sorted { $0.name < $1.name }
         let movement = options.first(where:{ $0.id == explore }) ?? options.first(where:{ $0.gear.weighted }) ?? options.first ?? Catalog.unknown
         let total = data.history(movement.id).count

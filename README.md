@@ -57,13 +57,15 @@ The starting program follows the three full-body days in your Ballet Workout Rou
 
 To use an alternative, tap the pencil, select a move and pick a swap. For example, **Dead bug → Bent-knee heel tap** keeps the set count and side-specific target. During training, **Swap exercise** changes just the active session before that exercise has any checked sets.
 
+**Routines → Barre class** is a follow-along class of about 6, 11 or 23 minutes. Your dancer sets the tempo, shows both sides and says what comes next. Pause, go back or skip at any time. Finished moves are saved to **Calendar** and count toward your streak and weekly summary, but not toward targets or personal bests.
+
 **Routines → +** builds your own routine. Choose the repeating days or leave it unscheduled. Select **Add exercise**, then tap a movement to edit its range, sets, rest period or finisher status. **Edit** enables reordering. Finishers are grouped at the end and alternate in rounds. Each exercise can appear once in a routine. **Library → +** adds a custom movement, with optional notes and a choice of an existing illustration to reuse. Open it in the library to edit it, or to delete it while no routine or saved workout uses it.
 
 Every exercise guide has **My note** for a seat height, grip or cue. The note shows under the exercise’s name while you train, and backups include it.
 
 ## Weights and progression
 
-- The app stores kilograms internally. Settings can display kilograms or pounds. Log a single dumbbell for one-arm and goblet exercises, each hand’s weight when using a pair, total bar plus plates for barbell lifts and total added load for optional weights. Zero means no added load.
+- The app stores kilograms internally. Settings can display kilograms or pounds. A weight you logged in the other unit shows as the nearest half, such as 88 lb for 40 kg. The log keeps the exact weight. Log a single dumbbell for one-arm and goblet exercises, each hand’s weight when using a pair, total bar plus plates for barbell lifts and total added load for optional weights. Zero means no added load.
 - While you train a barbell exercise, a line under the sets shows which plates go on each side for the next set, using the fewest plates. If your plates can’t make the weight, it shows the closest weight below it. Choose your bar and plate sizes in **Settings → Bar and plates**. Kilograms and pounds keep separate choices.
 - Before the first set of a weighted exercise from 5 kg up, Relevé suggests lighter warm-up sets, at about half and three quarters of your weight. Barbell lifts start with just the bar and list the plates. Once you’ve trained an area, it suggests a single set for the next exercise there. Warm-up sets aren’t logged. Turn them off with **Settings → Suggest warm-up sets**.
 - In the weekly summary, weight lifted is weight times reps. It counts both dumbbells of a pair and both sides.

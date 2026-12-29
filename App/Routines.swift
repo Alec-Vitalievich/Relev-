@@ -50,6 +50,7 @@ struct RoutinesView: View {
                         }.background(Color.surface).clipShape(RoundedRectangle(cornerRadius:22)).panel(0,radius:22)
                     }
                 }
+                BarreCard()
                 Button { edit = Routine() } label: {
                     Label("Create routine",systemImage:"plus").frame(maxWidth:.infinity).capsuleButton(solid:false)
                 }
