@@ -327,6 +327,62 @@ func checkCustom() {
     precondition(data.extra.isEmpty && data.seeds.isEmpty && data.memos.isEmpty && data.canRestore)
 }
 
+/// A shorter workout keeps the routine, the order and the weight plan intact.
+func checkShort() throws {
+    var data = TrainingData()
+    for routine in Catalog.routines {
+        let before = routine
+        precondition(routine.shortLengths(in:data) == Routine.shortLengths)
+        for limit in Routine.shortLengths {
+            let short = routine.shortened(to:limit,in:data)
+            let ids = short.moves.map(\.id)
+            precondition(short.minutes(in:data) <= limit && short.minutes(in:data) > limit - 8 && short.id == routine.id)
+            precondition(ids == routine.ordered.map(\.id).filter(ids.contains) && short.moves.first?.id == routine.moves.first?.id)
+            precondition(short.moves.allSatisfy { move in move.sets >= 1 && move.sets <= routine.moves.first { $0.id == move.id }!.sets })
+            // Something for the legs, upper body and core stays in.
+            let areas = Set(short.moves.map { data.exercise($0.id).group })
+            precondition(areas.isSuperset(of:["Legs","Upper body","Core"]))
+        }
+        precondition(routine == before && routine.shortened(to:300,in:data).moves == routine.ordered)
+    }
+    // A superset stays whole or goes, and something is always left.
+    var pair = Routine(name:"Pairs",moves:[Move("goblet",3,8),Move("row",3,8),Move("press",3,8),Move("bug",3,8),Move("rdl",3,8)])
+    pair.link("row",with:"press")
+    for limit in 1...40 {
+        let short = pair.shortened(to:limit,in:data)
+        precondition([0,2].contains(short.moves.filter { $0.superset != nil }.count) && !short.moves.isEmpty)
+        precondition(Set(short.moves.filter { $0.superset != nil }.map(\.sets)).count < 2)
+    }
+    precondition(Routine(name:"Tiny",moves:[Move("bug",2,8)]).shortLengths(in:data).isEmpty)
+
+    let lift = Move("goblet",3,8,10), day = Day.plus(-10,.now)
+    let routine = Routine(name:"Lift",moves:[lift,Move("row",3,8),Move("press",3,8),Move("bug",3,8)])
+    func train(_ days:Int,_ reps:Int,minutes:Int? = nil,_ effort:Effort = .easy) {
+        var workout = data.begin(routine,on:Day.plus(days,day),minutes:minutes)
+        workout.entries[0].sets = workout.entries[0].sets.map { _ in LoggedSet(kg:20,count:reps,done:true) }
+        workout.entries[0].effort = effort
+        data.save(workout)
+    }
+    train(0,9)
+    precondition(data.log[0].entries[0].short == nil && data.plan(lift).count == 10)
+    train(2,9,minutes:11,.steady)
+    precondition(data.log[0].entries[0].short == true && data.log[0].entries[0].sets.count == 2 && data.log[0].entries[0].finished)
+    precondition(data.plan(lift).stage == "Carry on" && data.plan(lift).count == 9 && data.plan(lift).kg == 20)
+    // One full session at the top isn’t enough. Two are, even with a short one between them.
+    train(4,10)
+    precondition(data.plan(lift).stage == "Hold weight")
+    train(5,10,minutes:11)
+    precondition(data.plan(lift).kg == 20)
+    train(6,10)
+    precondition(data.plan(lift).kg == 21 && data.plan(lift).stage == "Add weight")
+    train(7,10,minutes:11,.hard)
+    precondition(data.plan(lift).kg == 19)
+    data.draft = data.begin(routine,minutes:11)
+    precondition(data.canRestore)
+    let copy = try JSONDecoder().decode(TrainingData.self,from:JSONEncoder().encode(data))
+    precondition(copy == data && copy.canRestore)
+}
+
 /// Weights typed in one unit read well in the other.
 func checkUnits() {
     let kg = Mass.kg, lb = Mass.lb
@@ -658,9 +714,10 @@ func checkReview() {
         checkHolds()
         checkCustom()
         checkUnits()
+        try checkShort()
         try checkBarre()
         try checkLook()
         try checkDancer()
-        print("Passed barre class, unit, session change, hold timer, custom exercise, warm-up, weekly summary, chart range, routine, circuit, load, history, unit, persistence, older save, streak, personal best, plate, correction and colour checks.")
+        print("Passed shorter workout, barre class, unit, session change, hold timer, custom exercise, warm-up, weekly summary, chart range, routine, circuit, load, history, unit, persistence, older save, streak, personal best, plate, correction and colour checks.")
     }
 }

@@ -43,7 +43,8 @@ jobs:
           phones="$(xcrun simctl list devices available | grep -E '^ +iPhone')"
           device="$( (echo "$phones" | grep -E 'iPhone 17 \(' || echo "$phones") | tail -1 | grep -oE '[0-9A-F-]{36}')"
           echo "DEVICE=$device" >> "$GITHUB_ENV"
-          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl status_bar "$device" override --time 9:41 --batteryState charged --batteryLevel 100 --wifiBars 3 --cellularBars 4
       - name: Test and build unsigned IPA
         run: |
           set -eo pipefail
@@ -71,6 +72,10 @@ jobs:
           for part in screens update; do
             [ -d "../$part.xcresult" ] || continue
             xcrun xcresulttool export attachments --path "../$part.xcresult" --output-path "$part"
+            # Website pictures are larger. Their names start with Web.
+            python3 -c 'import json,sys; print(*(a["exportedFileName"] for t in json.load(open(sys.argv[1])) for a in t["attachments"] if a["suggestedHumanReadableName"].startswith("Web")), sep="\n")' "$part/manifest.json" | while read -r name; do
+              [ -z "$name" ] || { sips -s format jpeg -s formatOptions 85 --resampleWidth 603 "$part/$name" --out "$part/${name%.*}.jpg" > /dev/null; rm "$part/$name"; }
+            done
             find "$part" -name '*.png' -exec sips -s format jpeg -s formatOptions 60 --resampleWidth 360 {} --out "$part" ';' > /dev/null
             find "$part" -type f ! -name '*.jpg' ! -name manifest.json -delete
           done

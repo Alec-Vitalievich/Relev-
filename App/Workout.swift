@@ -484,7 +484,7 @@ struct WorkoutView: View {
                 let plan = studio.data.plan(move,before:session.date)
                 let newSet = LoggedSet(kg:plan.kg,count:plan.count)
                 session.routine.moves[session.index] = move
-                session.entries[session.index] = Entry(target:move,sets:Array(repeating:newSet,count:move.sets))
+                session.entries[session.index] = Entry(target:move,sets:Array(repeating:newSet,count:move.sets),short:current.short)
                 swaps = false
             }.toolbar { Button("Cancel") { swaps = false } }
         }.sheetTheme()
