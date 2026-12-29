@@ -299,6 +299,8 @@ import XCTest
         tap(app.buttons["Routines"])
         shot("WebRoutines")
         tap(app.buttons["Today"])
+        tap(app.buttons["Switch routine"])
+        tap(app.buttons.matching(NSPredicate(format:"label BEGINSWITH %@", "Strength & Stability,")).firstMatch)
         tap(app.buttons["startWorkout"])
         tap(app.buttons["set-0"])
         tap(app.buttons["nextExercise"])

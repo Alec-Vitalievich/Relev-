@@ -94,7 +94,7 @@ struct TodayView: View {
             }.accessibilityLabel("\(count) week streak")
             Button { settings = true } label: { Image(systemName: "gearshape").iconButton(38) }
                 .accessibilityLabel("Settings")
-        }.padding(.top, 9)
+        }.dynamicTypeSize(...DynamicTypeSize.xxLarge).padding(.top, 9)
     }
 
     private var weekList: some View {
@@ -255,7 +255,7 @@ struct WeekStrip: View {
                 Button { studio.openCalendar(today) } label: {
                     HStack(spacing: 6) {
                         Text(today.formatted(.dateTime.month(.wide).year())).font(.fixed(16,.semibold))
-                        Image(systemName: "chevron.right").font(.caption.bold())
+                        Image(systemName: "chevron.right").font(.caption.bold()).dynamicTypeSize(...DynamicTypeSize.xxLarge)
                     }
                 }
                 Spacer()
