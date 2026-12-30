@@ -229,6 +229,62 @@ import XCTest
         XCTAssertTrue(alert.staticTexts["Backups are safe"].exists, alert.debugDescription)
     }
 
+    func testReminders() {
+        let phone = XCUIApplication(bundleIdentifier:"com.apple.springboard")
+        launch()
+        // Every day of the week, so the result doesn’t depend on today.
+        tap(app.buttons["Routines"])
+        tap(app.buttons["routine-Strength & Stability"])
+        for day in ["Tue","Wed","Thu","Fri","Sat","Sun"] { tap(app.buttons[day]) }
+        tap(app.buttons["Save"])
+        XCTAssertTrue(app.buttons["Save"].waitForNonExistence(timeout:6))
+        tap(app.buttons["Today"])
+        tap(app.buttons["Settings"])
+        let toggle = app.switches["trainingReminder"].firstMatch
+        func find() { for _ in 0..<7 where !toggle.exists || !toggle.isHittable { app.swipeUp() } }
+        find()
+        XCTAssertEqual(toggle.value as? String,"0")
+        toggle.switches.firstMatch.tap()
+        let allow = phone.buttons["Allow"]
+        if allow.waitForExistence(timeout:8) { shot("ReminderPermission"); allow.tap() }
+        XCTAssertTrue(app.descendants(matching:.any)["reminderTime"].firstMatch.waitForExistence(timeout:6))
+        XCTAssertEqual(toggle.value as? String,"1")
+        XCTAssertTrue(app.staticTexts["reminderNote"].label.hasPrefix("Next: "))
+        shot("Reminders")
+        tap(app.buttons["Done"])
+        app.terminate()
+        // It is remembered, and iOS holds four weeks of reminders.
+        app.launchArguments = ["-UITest","-ReminderCheck"]
+        app.launch()
+        let alert = app.alerts["Storage"]
+        XCTAssertTrue(alert.waitForExistence(timeout:12))
+        let text = alert.staticTexts.element(boundBy:1).label
+        XCTAssertTrue(["27 reminders waiting","28 reminders waiting"].contains(text),text)
+        app.terminate()
+        // One really arrives.
+        app.launchArguments = ["-UITest","-ReminderSoon"]
+        app.launch()
+        XCTAssertTrue(app.buttons["startWorkout"].waitForExistence(timeout:12))
+        XCUIDevice.shared.press(.home)
+        let banner = phone.descendants(matching:.any).matching(NSPredicate(format:"label CONTAINS %@","About ")).firstMatch
+        XCTAssertTrue(banner.waitForExistence(timeout:70))
+        shot("ReminderBanner")
+        // Switching it off clears them.
+        launch(false)
+        tap(app.buttons["Settings"])
+        find()
+        XCTAssertEqual(toggle.value as? String,"1")
+        toggle.switches.firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching:.any)["reminderTime"].firstMatch.waitForNonExistence(timeout:6))
+        shot("RemindersOff")
+        tap(app.buttons["Done"])
+        app.terminate()
+        app.launchArguments = ["-UITest","-ReminderCheck"]
+        app.launch()
+        XCTAssertTrue(app.alerts["Storage"].waitForExistence(timeout:12))
+        XCTAssertTrue(app.alerts["Storage"].staticTexts["0 reminders waiting"].exists)
+    }
+
     func testShortWorkout() {
         launch()
         tap(app.buttons["Switch routine"])

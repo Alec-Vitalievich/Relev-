@@ -76,9 +76,17 @@ final class LogWriter: @unchecked Sendable {
         do {
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             #if DEBUG
+            if CommandLine.arguments.contains("-ReminderCheck") {
+                Task {
+                    try? await Task.sleep(for: .seconds(2))
+                    errorText = await Reminders.waiting()
+                }
+            }
             if CommandLine.arguments.contains("-UITest") && CommandLine.arguments.contains("-Fresh") {
                 UserDefaults.standard.removeObject(forKey: Appearance.setting)
                 UserDefaults.standard.removeObject(forKey: "warmUps")
+                UserDefaults.standard.removeObject(forKey: Reminders.setting)
+                UserDefaults.standard.removeObject(forKey: Reminders.time)
                 LookStore.shared.look = AppLook()
                 DancerStore.shared.dancer = Dancer()
                 if CommandLine.arguments.contains("-History") { addHistory() }
@@ -191,6 +199,7 @@ final class LogWriter: @unchecked Sendable {
         WindowGroup {
             Dressed(appearance: appearance) { Root() }
                 .environment(studio)
+                .modifier(TrainingReminders(studio: studio))
                 .modifier(AutoBackups(worthKeeping: studio.worthBackingUp))
                 .onChange(of: keepAwake && phase == .active, initial: true) { _, awake in
                     UIApplication.shared.isIdleTimerDisabled = awake

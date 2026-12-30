@@ -383,6 +383,35 @@ func checkShort() throws {
     precondition(copy == data && copy.canRestore)
 }
 
+/// Reminders come on planned days only, and never on a day someone has already trained.
+func checkReminders() {
+    var data = TrainingData()
+    // Monday 28 December 2026, nine in the morning.
+    let monday = Day.calendar.date(from:DateComponents(year:2026,month:12,day:28,hour:9))!
+    let all = data.reminders(at:17 * 60,now:monday)
+    precondition(all.count == 12 && all[0].title == "Strength & Stability today" && all[0].text.hasPrefix("About 50 minutes"))
+    precondition(all.allSatisfy { Day.calendar.component(.hour,from:$0.date) == 17 && [0,2,4].contains(Day.index($0.date)) })
+    precondition(all.map(\.date) == all.map(\.date).sorted() && Day.same(all[0].date,monday) && all[1].title.hasPrefix("Control"))
+    // Too late today, so the next one is Wednesday.
+    precondition(Day.index(data.reminders(at:8 * 60 + 30,now:monday)[0].date) == 2)
+    precondition(data.reminders(at:9 * 60,now:monday).count == 11)
+    // A workout in progress or saved today is enough. Yesterday’s isn’t.
+    data.draft = data.begin(data.routines[1],on:monday)
+    precondition(data.trained(on:monday) && data.reminders(at:17 * 60,now:monday).count == 11)
+    data.draft!.entries[0].sets[0].done = true
+    data.save(data.draft!)
+    precondition(data.draft == nil && data.reminders(at:17 * 60,now:monday).count == 11)
+    precondition(Day.index(data.reminders(at:17 * 60,now:Day.plus(1,monday))[0].date) == 2)
+    data.routines[1].days = [0,1]
+    let pair = data.reminders(at:17 * 60,now:Day.plus(3,monday)).first { Day.index($0.date) == 0 }!
+    precondition(pair.title == "2 workouts today" && pair.text == "Strength & Stability · Control & Posture")
+    // Every day of the week still fits the limit.
+    data.routines[0].days = Set(0..<7)
+    precondition(data.reminders(at:0,now:monday).count == 27 && data.reminders(at:23 * 60 + 59,now:Day.plus(1,monday)).count == 28)
+    for i in data.routines.indices { data.routines[i].days = [] }
+    precondition(data.reminders(at:17 * 60,now:monday).isEmpty)
+}
+
 /// Weights typed in one unit read well in the other.
 func checkUnits() {
     let kg = Mass.kg, lb = Mass.lb
@@ -715,9 +744,10 @@ func checkReview() {
         checkCustom()
         checkUnits()
         try checkShort()
+        checkReminders()
         try checkBarre()
         try checkLook()
         try checkDancer()
-        print("Passed shorter workout, barre class, unit, session change, hold timer, custom exercise, warm-up, weekly summary, chart range, routine, circuit, load, history, unit, persistence, older save, streak, personal best, plate, correction and colour checks.")
+        print("Passed reminder, shorter workout, barre class, unit, session change, hold timer, custom exercise, warm-up, weekly summary, chart range, routine, circuit, load, history, unit, persistence, older save, streak, personal best, plate, correction and colour checks.")
     }
 }

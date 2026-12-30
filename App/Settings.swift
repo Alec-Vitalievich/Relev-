@@ -61,6 +61,7 @@ struct SettingsScreen: View {
                     Text("Shows lighter sets to do before your first working set with weights.").font(.footnote).foregroundStyle(Color.muted)
                     Button("How streaks and weight targets work") { help = true }
                 }.warmRows(scheme)
+                Section("Reminders") { ReminderRows() }.warmRows(scheme)
                 Section("Your data") {
                     Text("Your routines, sets and notes stay on this device. To move them to another device, export a backup and import it there.").font(.subheadline)
                     Button("Export backup",systemImage:"square.and.arrow.up") { backup = true }

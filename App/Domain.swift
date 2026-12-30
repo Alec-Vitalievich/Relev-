@@ -926,6 +926,27 @@ struct TrainingData: Codable, Equatable {
     }
 }
 
+extension TrainingData {
+    /// One reminder for each day with a routine, for the next four weeks. Days are planned in Routines.
+    /// iOS can’t skip one day of a repeating reminder, so each day gets its own.
+    func reminders(at minutes: Int, now: Date = .now) -> [Bell] {
+        let trained = trained(on: now)
+        return (0..<28).compactMap { n in
+            let day = Day.plus(n, Day.start(now)), routines = planned(day)
+            guard let first = routines.first, n > 0 || !trained,
+                  let date = Day.calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day), date > now else { return nil }
+            guard routines.count == 1 else {
+                return Bell(date: date, title: "\(routines.count) workouts today", text: routines.map(\.name).joined(separator: " · "))
+            }
+            return Bell(date: date, title: first.name + " today", text: "About \(first.minutes(in: self)) minutes." + (first.shortLengths(in: self).isEmpty ? "" : " Short on time? You can trim it on Today."))
+        }
+    }
+    /// True once something was saved or started on this day.
+    func trained(on day: Date) -> Bool {
+        !records(on: day).isEmpty || draft.map { Day.same($0.date, day) } == true
+    }
+}
+
 /// Which sessions the progress chart shows.
 enum ChartSpan: String, CaseIterable {
     case recent = "Last 12", half = "6 months", year = "Year", all = "All"
